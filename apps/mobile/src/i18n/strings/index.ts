@@ -4,13 +4,14 @@
  * Keys are prefixed by their file: "garage.title", "vehicle.tabs.fiche"...
  */
 import * as common from "./common";
+import * as credits from "./credits";
 import * as history from "./history";
 import * as parts from "./parts";
 import * as screens from "./screens";
 import * as ui from "./ui";
 import * as vehicle from "./vehicle";
 
-export const FR = { ...common.fr, ...screens.fr, ...vehicle.fr, ...history.fr, ...parts.fr, ...ui.fr };
+export const FR = { ...common.fr, ...screens.fr, ...vehicle.fr, ...history.fr, ...parts.fr, ...ui.fr, ...credits.fr };
 export const AR: { [K in keyof typeof FR]: string } = {
   ...common.ar,
   ...screens.ar,
@@ -18,6 +19,7 @@ export const AR: { [K in keyof typeof FR]: string } = {
   ...history.ar,
   ...parts.ar,
   ...ui.ar,
+  ...credits.ar,
 };
 
 export type TKey = keyof typeof FR;

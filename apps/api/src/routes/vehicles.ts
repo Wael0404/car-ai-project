@@ -1,8 +1,11 @@
-import type { FastifyInstance } from "fastify";
+import { randomUUID } from "node:crypto";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import { config } from "../config.js";
 import { z } from "zod";
 import { prisma } from "../lib/db.js";
 import { assetUrl, modelKey, resolveModel3D, type CatalogRow } from "../lib/model3d.js";
 import { conflictsWithFuel, FUELS, normalizeFuel, planItemFitsFuel, vehicleFuel, withDeclaredFuel } from "../lib/fuel.js";
+import { ensureSignupBonus, NotEnoughCredits, spendCredits } from "../lib/credits.js";
 import { indicativeFile } from "../lib/indicativePhotos.js";
 import { brandFromTitle, guessPart } from "../lib/parts.js";
 import { enqueueVinResearch } from "../lib/queue.js";
@@ -60,6 +63,14 @@ const DoneBody = z.object({
 
 const RecordParams = IdParamsShape().extend({ recordId: z.uuid() });
 const FuelBody = z.object({ fuel: z.string().trim().min(2).max(20) });
+
+/** 402 body when the owner has not enough tokens: the app offers a rewarded ad. */
+const noCredits = (err: NotEnoughCredits) => ({
+  error: "Pas assez de jetons.",
+  code: "NO_CREDITS",
+  needed: err.needed,
+  balance: err.balance,
+});
 
 /** Plan items for this car's fuel (no spark plugs on a diesel...). Unknown fuel: all. */
 function fuelItems(items: PlanItem[], v: { declaredFuel: string | null; spec: { data: unknown } }): PlanItem[] {
@@ -191,6 +202,19 @@ export async function vehicleRoutes(app: FastifyInstance) {
     if (count >= MAX_VEHICLES_PER_USER) {
       return reply.code(400).send({ error: `Maximum ${MAX_VEHICLES_PER_USER} véhicules par compte.` });
     }
+    // Already in this account: say so before charging anything.
+    if (await prisma.vehicle.findFirst({ where: { userId, vin }, select: { id: true } })) {
+      return reply.code(409).send({ error: "Cette voiture est déjà dans votre compte." });
+    }
+    // The AI analysis costs tokens, charged once per account and VIN (adding the
+    // same car again later is free). Refunded if the analysis fails.
+    await ensureSignupBonus(userId);
+    try {
+      await spendCredits(userId, config.CREDIT_COST_VEHICLE, "vehicle_analysis", `${userId}|${vin}`);
+    } catch (err) {
+      if (err instanceof NotEnoughCredits) return reply.code(402).send(noCredits(err));
+      throw err;
+    }
 
     // The spec is shared by VIN: create it once, research it once.
     const spec = await prisma.vehicleSpec.upsert({ where: { vin }, update: {}, create: { vin } });
@@ -251,6 +275,7 @@ export async function vehicleRoutes(app: FastifyInstance) {
   /**
    * Runs the agent again for this car, with the make/model/type the owner
    * read on the registration card (corrects a wrong identification).
+   * A new AI analysis: costs the same tokens as adding a car (refunded if it fails).
    */
   app.post(
     "/vehicles/:id/research",
@@ -268,6 +293,13 @@ export async function vehicleRoutes(app: FastifyInstance) {
       const vehicle = await prisma.vehicle.findFirst({ where: { id, userId: req.user.sub }, include: { spec: true } });
       if (!vehicle) return reply.code(404).send({ error: "Véhicule introuvable." });
       if (vehicle.spec.status === "PENDING") return reply.code(409).send({ error: "Recherche déjà en cours." });
+      try {
+        // Unique per run; ends with the VIN so a failed run is refunded like the others.
+        await spendCredits(req.user.sub, config.CREDIT_COST_VEHICLE, "vehicle_analysis", `${req.user.sub}|research-${randomUUID()}|${vehicle.vin}`);
+      } catch (err) {
+        if (err instanceof NotEnoughCredits) return reply.code(402).send(noCredits(err));
+        throw err;
+      }
 
       await prisma.vehicle.update({
         where: { id },
@@ -382,22 +414,29 @@ export async function vehicleRoutes(app: FastifyInstance) {
     return { status: "READY", ...log };
   });
 
-  /**
-   * Prices of the parts for one maintenance item on Tunisian shops + labour
-   * estimate. Looked up by the AI agent the first time someone opens the
-   * item for this car version, then shared for 7 days. Poll while PENDING.
-   */
-  app.get("/vehicles/:id/maintenance/:itemId/prices", async (req, reply) => {
+  /** The car, its profile, plan key and the maintenance item of a prices request (or null: 404 sent). */
+  async function itemContext(req: FastifyRequest, reply: FastifyReply) {
     const { id, itemId } = ItemParams.parse(req.params);
     const vehicle = await prisma.vehicle.findFirst({ where: { id, userId: req.user.sub }, include: { spec: true } });
-    if (!vehicle) return reply.code(404).send({ error: "Véhicule introuvable." });
+    if (!vehicle) {
+      await reply.code(404).send({ error: "Véhicule introuvable." });
+      return null;
+    }
     const profile = vehicle.spec.data as unknown as VehicleProfile | null;
     const planKey = profile ? maintenanceKey(profile) : null;
     const plan = planKey ? await prisma.maintenancePlan.findUnique({ where: { key: planKey } }) : null;
     const item = Array.isArray(plan?.items) ? (plan!.items as unknown as PlanItem[]).find((i) => i.id === itemId) : undefined;
-    if (!profile || !planKey || !item) return reply.code(404).send({ error: "Élément d'entretien introuvable." });
+    if (!profile || !planKey || !item) {
+      await reply.code(404).send({ error: "Élément d'entretien introuvable." });
+      return null;
+    }
+    return { vehicle, profile, item, key: `${planKey}|${itemId}` };
+  }
 
-    const { row, enriching } = await getOrQueuePrices(`${planKey}|${itemId}`, profile, item);
+  /** Prices + labour for one item, once unlocked (shared cache: looked up by the AI only when missing). */
+  async function pricesPayload(ctx: NonNullable<Awaited<ReturnType<typeof itemContext>>>) {
+    const { vehicle, profile, item, key } = ctx;
+    const { row, enriching } = await getOrQueuePrices(key, profile, item);
     const fuel = vehicleFuel(vehicle.declaredFuel, profile.engine?.fuelType);
     const offers = (Array.isArray(row.offers) ? (row.offers as unknown as StoredOffer[]) : []).filter(
       (o) => !conflictsWithFuel(`${o.product} ${o.part ?? ""}`, fuel),
@@ -431,6 +470,51 @@ export async function vehicleRoutes(app: FastifyInstance) {
       item,
       car: [profile.make, profile.model].filter(Boolean).join(" "),
     };
+  }
+
+  /**
+   * Prices of the parts for one maintenance item on Tunisian shops + labour
+   * estimate. Costs a token the first time this owner opens them for this car
+   * version ("LOCKED" until then); afterwards free. Poll while PENDING.
+   */
+  app.get("/vehicles/:id/maintenance/:itemId/prices", async (req, reply) => {
+    const ctx = await itemContext(req, reply);
+    if (!ctx) return;
+    const unlocked =
+      config.CREDIT_COST_PRICES === 0 ||
+      (await prisma.priceUnlock.findUnique({ where: { userId_key: { userId: req.user.sub, key: ctx.key } } })) !== null;
+    if (!unlocked) {
+      await ensureSignupBonus(req.user.sub);
+      const user = await prisma.user.findUniqueOrThrow({ where: { id: req.user.sub }, select: { credits: true } });
+      return {
+        status: "LOCKED",
+        cost: config.CREDIT_COST_PRICES,
+        balance: user.credits,
+        item: ctx.item,
+        car: [ctx.profile.make, ctx.profile.model].filter(Boolean).join(" "),
+      };
+    }
+    return pricesPayload(ctx);
+  });
+
+  /** Unlocks the prices of one item with a token (refunded if the search fails). */
+  app.post("/vehicles/:id/maintenance/:itemId/prices/unlock", async (req, reply) => {
+    const ctx = await itemContext(req, reply);
+    if (!ctx) return;
+    const userId = req.user.sub;
+    await ensureSignupBonus(userId);
+    try {
+      await spendCredits(userId, config.CREDIT_COST_PRICES, "price_unlock", `${userId}|${ctx.key}`);
+    } catch (err) {
+      if (err instanceof NotEnoughCredits) return reply.code(402).send(noCredits(err));
+      throw err;
+    }
+    await prisma.priceUnlock.upsert({
+      where: { userId_key: { userId, key: ctx.key } },
+      update: {},
+      create: { userId, key: ctx.key },
+    });
+    return pricesPayload(ctx);
   });
 
   /** Marks a maintenance item as done (at the given km, default: current mileage). */

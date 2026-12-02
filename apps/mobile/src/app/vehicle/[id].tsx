@@ -9,8 +9,11 @@ import { cleanHints, OwnerHintsFields, prefillHints } from "@/components/OwnerHi
 import { RequireAuth } from "@/components/RequireAuth";
 import { RobotGuide } from "@/components/Robot";
 import { useRobi } from "@/components/RobiToast";
+import { NoCreditsCard, tokens } from "@/components/Tokens";
 import { Appear, Button, Card, Pill, Row, Screen, ScrollTabs, SectionTitle, Skeleton, Steps, Txt } from "@/components/ui";
 import { t as tr, tp, type TKey } from "@/i18n";
+import { isNoCredits } from "@/lib/api";
+import { useCredits } from "@/lib/credits";
 import { vehicleTitle } from "@/lib/format";
 import { space, useTheme } from "@/lib/theme";
 import type { Maintenance, OwnerHints, Vehicle } from "@/lib/types";
@@ -183,6 +186,8 @@ function Specs({ v }: { v: Vehicle }) {
 
 function Settings({ v, onDeleted, startOpen }: { v: Vehicle; onDeleted: () => void; startOpen: boolean }) {
   const research = useResearchAgain(v.id);
+  const credits = useCredits();
+  const researchCost = credits.data?.prices.vehicleAnalysis ?? 0;
   const remove = useDeleteVehicle();
   const robi = useRobi();
   // Opened by "Ce n'est pas ma voiture ?": filled in with what is already known.
@@ -251,10 +256,17 @@ function Settings({ v, onDeleted, startOpen }: { v: Vehicle; onDeleted: () => vo
                 })
               }
             />
+            {researchCost > 0 ? (
+              <Txt variant="caption" tone="muted" style={{ textAlign: "center" }}>
+                {tr("credits.research.cost", { cost: tokens(researchCost) })}
+              </Txt>
+            ) : null}
             <Button label={tr("common.cancel")} variant="ghost" size="md" onPress={() => setEditing(false)} />
           </>
         )}
-        {research.error ? (
+        {isNoCredits(research.error) ? (
+          <NoCreditsCard onEarned={() => research.reset()} />
+        ) : research.error ? (
           <Txt tone="danger" accessibilityLiveRegion="polite">
             {tr("vehicle.settings.researchFailed", { message: research.error.message })}
           </Txt>

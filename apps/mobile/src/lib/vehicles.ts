@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, type DoneInput } from "./api";
-import type { Maintenance, OilLog, OwnerHints, PartPrices, Vehicle } from "./types";
+import type { LockedPrices, Maintenance, OilLog, OwnerHints, PartPrices, Vehicle } from "./types";
 
 const POLL_MS = 4000;
 
@@ -33,6 +33,8 @@ export function useAddVehicle() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: api.addVehicle,
+    // The analysis cost a token (or was refused for lack of tokens).
+    onSettled: () => qc.invalidateQueries({ queryKey: ["credits"] }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["vehicles"] }),
   });
 }
@@ -53,6 +55,7 @@ export function useResearchAgain(id: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (hints: OwnerHints) => api.researchAgain(id, hints),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["credits"] }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["vehicles"] }),
   });
 }
@@ -109,12 +112,27 @@ export function usePartPrices(vehicleId: string, itemId: string) {
     queryFn: () => api.getPartPrices(vehicleId, itemId),
     // Poll while the agent searches, and while photos/references are being added.
     refetchInterval: (q) => {
-      const p = q.state.data as PartPrices | undefined;
-      if (p?.status === "PENDING") return POLL_MS;
-      return p?.enriching && !enrichTimedOut() ? 2500 : false;
+      const p = q.state.data as PartPrices | LockedPrices | undefined;
+      if (!p || p.status === "LOCKED") return false;
+      if (p.status === "PENDING") return POLL_MS;
+      return p.enriching && !enrichTimedOut() ? 2500 : false;
     },
     // Past the limit, stop showing placeholders as "loading".
-    select: (p) => (p.enriching && enrichTimedOut() ? { ...p, enriching: false } : p),
+    select: (p) => (p.status !== "LOCKED" && p.enriching && enrichTimedOut() ? { ...p, enriching: false } : p),
+  });
+}
+
+/** Unlocks the prices of one item with tokens; the search then starts. */
+export function useUnlockPrices(vehicleId: string, itemId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.unlockPrices(vehicleId, itemId),
+    onSuccess: (prices) => {
+      qc.setQueryData(["prices", vehicleId, itemId], prices);
+      // Refetch so polling starts while the search runs.
+      void qc.invalidateQueries({ queryKey: ["prices", vehicleId, itemId] });
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: ["credits"] }),
   });
 }
 

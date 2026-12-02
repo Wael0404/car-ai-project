@@ -7,9 +7,11 @@ import { ColorPicker } from "@/components/ColorPicker";
 import { cleanHints, OwnerHintsFields } from "@/components/OwnerHintsFields";
 import { RequireAuth } from "@/components/RequireAuth";
 import { RobotGuide } from "@/components/Robot";
+import { NoCreditsCard, tokens } from "@/components/Tokens";
 import { Button, Field, Txt } from "@/components/ui";
 import { t as tr, dirIcon, type TKey } from "@/i18n";
-import { ApiError } from "@/lib/api";
+import { ApiError, isNoCredits } from "@/lib/api";
+import { useCredits } from "@/lib/credits";
 import { PAINT_COLORS, space, useTheme } from "@/lib/theme";
 import type { OwnerHints } from "@/lib/types";
 import { useAddVehicle } from "@/lib/vehicles";
@@ -43,13 +45,18 @@ function AddVehicleForm() {
   const [nickname, setNickname] = useState("");
   const [color, setColor] = useState(PAINT_COLORS[2]!.hex);
   const add = useAddVehicle();
+  const credits = useCredits();
   const robi = useRobi();
 
   const normalized = normalizeVin(vin);
   const localError = vinError(vin);
   const vinReady = normalized.length === 17 && !localError;
-  // A 4xx answer is about the VIN (invalid, already added): fix it on step 1.
-  const vinProblem = add.error instanceof ApiError && add.error.status < 500;
+  // Not enough tokens (402): a rewarded video on this step, then submit again.
+  const noCredits = isNoCredits(add.error);
+  const cost = credits.data?.prices.vehicleAnalysis ?? 0;
+  const short = noCredits || (credits.data !== undefined && credits.data.balance < cost);
+  // Another 4xx answer is about the VIN (invalid, already added): fix it on step 1.
+  const vinProblem = add.error instanceof ApiError && add.error.status < 500 && !noCredits;
   const serverError = add.error
     ? vinProblem
       ? add.error.message
@@ -68,7 +75,7 @@ function AddVehicleForm() {
         // Only a VIN problem sends the owner back to the first step; a network
         // error stays here so a retry is one tap.
         onError: (err) => {
-          if (err instanceof ApiError && err.status < 500) setStep(0);
+          if (err instanceof ApiError && err.status < 500 && !isNoCredits(err)) setStep(0);
         },
       },
     );
@@ -133,7 +140,14 @@ function AddVehicleForm() {
                 maxLength={60}
                 accessibilityHint={tr("screens.addVehicle.nicknameHint")}
               />
-              {serverError && !vinProblem ? (
+              {short ? (
+                <NoCreditsCard onEarned={() => add.reset()} />
+              ) : credits.data && cost > 0 ? (
+                <Txt variant="caption" tone="muted">
+                  {tr("credits.addVehicle.cost", { cost: tokens(cost), balance: tokens(credits.data.balance) })}
+                </Txt>
+              ) : null}
+              {serverError && !vinProblem && !noCredits ? (
                 <Txt tone="danger" accessibilityLiveRegion="polite">
                   {serverError}
                 </Txt>

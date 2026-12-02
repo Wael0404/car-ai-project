@@ -48,6 +48,7 @@ function AppStack() {
         <Stack.Screen name="login" options={{ headerShown: false, animation: "fade" }} />
         <Stack.Screen name="garage" options={{ headerShown: false }} />
         <Stack.Screen name="settings" options={{ title: tr("screens.settings.title") }} />
+        <Stack.Screen name="credits" options={{ title: tr("credits.title") }} />
         <Stack.Screen
           name="add-vehicle"
           options={{

@@ -1,6 +1,19 @@
 import * as SecureStore from "expo-secure-store";
 import { t as tr } from "@/i18n";
-import type { CatalogMake, Garage, Maintenance, OilLog, OwnerHints, PartPrices, Report, Tokens, Vehicle, VehicleEvent } from "./types";
+import type {
+  CatalogMake,
+  Credits,
+  Garage,
+  LockedPrices,
+  Maintenance,
+  OilLog,
+  OwnerHints,
+  PartPrices,
+  Report,
+  Tokens,
+  Vehicle,
+  VehicleEvent,
+} from "./types";
 
 /** A service marked done: km and day it was done (default: now), price, note. */
 export interface DoneInput {
@@ -20,10 +33,15 @@ export class ApiError extends Error {
   constructor(
     public status: number,
     message: string,
+    /** Machine-readable reason, e.g. "NO_CREDITS" (402) or "DAILY_LIMIT" (429). */
+    public code?: string,
   ) {
     super(message);
   }
 }
+
+/** The action needs more tokens than the owner has: offer a rewarded ad. */
+export const isNoCredits = (err: unknown): err is ApiError => err instanceof ApiError && err.status === 402;
 
 // The access token lives in memory only; the refresh token in the secure
 // keychain/keystore of the phone.
@@ -59,8 +77,8 @@ async function rawRequest(path: string, init: RequestInit = {}): Promise<Respons
 
 async function parse<T>(res: Response): Promise<T> {
   if (res.status === 204) return undefined as T;
-  const body = (await res.json().catch(() => ({}))) as { error?: string };
-  if (!res.ok) throw new ApiError(res.status, body.error ?? tr("ui.api.networkError"));
+  const body = (await res.json().catch(() => ({}))) as { error?: string; code?: string };
+  if (!res.ok) throw new ApiError(res.status, body.error ?? tr("ui.api.networkError"), body.code);
   return body as T;
 }
 
@@ -126,7 +144,13 @@ export const api = {
     request<Vehicle>("/vehicles", { method: "POST", body: JSON.stringify(input) }),
   getMaintenance: (id: string) => request<Maintenance>(`/vehicles/${id}/maintenance`),
   getPartPrices: (id: string, itemId: string) =>
-    request<PartPrices>(`/vehicles/${id}/maintenance/${encodeURIComponent(itemId)}/prices`),
+    request<PartPrices | LockedPrices>(`/vehicles/${id}/maintenance/${encodeURIComponent(itemId)}/prices`),
+  /** Spends the tokens once; the search starts (or the cached prices are returned). */
+  unlockPrices: (id: string, itemId: string) =>
+    request<PartPrices>(`/vehicles/${id}/maintenance/${encodeURIComponent(itemId)}/prices/unlock`, { method: "POST" }),
+  getCredits: () => request<Credits>("/credits"),
+  /** Development server only: a simulated rewarded ad. */
+  devReward: () => request<Credits>("/rewards/dev", { method: "POST" }),
   getGarages: (lat: number, lon: number) =>
     request<{ garages: Garage[] }>(`/garages?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}`),
   getOilLog: (id: string) => request<OilLog>(`/vehicles/${id}/oil-log`),

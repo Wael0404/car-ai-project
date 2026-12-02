@@ -6,6 +6,7 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { RequireAuth } from "@/components/RequireAuth";
 import { useRobi, useRobiBottomInset } from "@/components/RobiToast";
 import { Robot, RobotGuide } from "@/components/Robot";
+import { TokenBadge } from "@/components/Tokens";
 import { Appear, Button, Card, IconButton, Pill, Skeleton, Txt } from "@/components/ui";
 import { t as tr, dirIcon, type TKey } from "@/i18n";
 import { useReduceMotion } from "@/lib/motion";
@@ -175,6 +176,7 @@ function GarageList() {
           </Txt>
           <Txt variant="display">{tr("screens.garage.title")}</Txt>
         </View>
+        <TokenBadge />
         <IconButton icon="settings-outline" label={tr("screens.garage.settingsLabel")} onPress={() => router.push("/settings")} />
       </View>
 

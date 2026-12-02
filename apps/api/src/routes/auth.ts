@@ -5,6 +5,7 @@ import { config } from "../config.js";
 import { prisma } from "../lib/db.js";
 import { sendLoginCode } from "../lib/mailer.js";
 import { redis } from "../lib/redis.js";
+import { ensureSignupBonus } from "../lib/credits.js";
 
 const CODE_TTL_S = 10 * 60;
 const MAX_ATTEMPTS = 5;
@@ -76,6 +77,7 @@ export async function authRoutes(app: FastifyInstance) {
 
     await redis.del(key); // single use
     const user = await prisma.user.upsert({ where: { email }, update: {}, create: { email } });
+    await ensureSignupBonus(user.id); // free tokens, once per account
     return issueTokens(app, user.id);
   });
 

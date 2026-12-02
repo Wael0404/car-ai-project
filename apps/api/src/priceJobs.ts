@@ -1,6 +1,7 @@
 import type { Logger } from "pino";
 import { lookupPrices } from "./agent/priceAgent.js";
 import type { VehicleProfile } from "./agent/schema.js";
+import { refundPriceUnlocks } from "./lib/credits.js";
 import { prisma } from "./lib/db.js";
 import type { PlanItem } from "./lib/maintenance.js";
 import { storePartImage } from "./lib/partImages.js";
@@ -171,7 +172,7 @@ export async function runPriceEnrichment(key: string, log: Logger): Promise<void
   log.info({ key, images: offers.filter((o) => o.imageFile).length, refs: offers.filter((o) => o.reference).length }, "Offers enriched");
 }
 
-export async function runPriceLookup(data: PriceJobData, finalAttempt: boolean, log: Logger): Promise<void> {
+export async function runPriceLookup(data: PriceJobData, finalAttempt: boolean, log: Logger, queuedAt: Date = new Date()): Promise<void> {
   await prisma.partPrices.update({ where: { key: data.key }, data: { attempts: { increment: 1 } } });
   try {
     const result = await lookupPrices(data.profile as VehicleProfile, data.item as PlanItem);
@@ -194,6 +195,9 @@ export async function runPriceLookup(data: PriceJobData, finalAttempt: boolean, 
         where: { key: data.key },
         data: { status: "FAILED", error: (err as Error).message.slice(0, 500) },
       });
+      // Owners who unlocked this search get their tokens back (1 min margin before queueing).
+      const refunded = await refundPriceUnlocks(data.key, new Date(queuedAt.getTime() - 60_000));
+      if (refunded) log.info({ key: data.key, refunded }, "Tokens refunded (price search failed)");
     }
     throw err;
   }

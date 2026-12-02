@@ -147,6 +147,28 @@ export interface PartOffer {
   imageKind: "exact" | "indicative" | null;
 }
 
+/** Prices not unlocked yet by this owner: costs `cost` tokens once. */
+export interface LockedPrices {
+  status: "LOCKED";
+  cost: number;
+  balance: number;
+  item: Pick<MaintenanceItem, "id" | "name" | "category" | "action" | "note">;
+  car: string;
+}
+
+export type CreditReason = "signup_bonus" | "ad_reward" | "dev_reward" | "vehicle_analysis" | "price_unlock" | "refund" | "admin";
+
+/** Tokens (jetons): balance, what things cost, rewarded ads watched today, last movements. */
+export interface Credits {
+  userId: string;
+  balance: number;
+  prices: { vehicleAnalysis: number; priceUnlock: number; adReward: number; maxAdsPerDay: number; signupCredits: number };
+  adsToday: number;
+  /** Development server: ads are simulated (Expo Go has no ad SDK). */
+  devRewards: boolean;
+  history: Array<{ id: string; delta: number; reason: CreditReason; date: string }>;
+}
+
 export interface PartPrices {
   status: "PENDING" | "READY" | "FAILED";
   offers: PartOffer[];

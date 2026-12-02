@@ -14,6 +14,10 @@ model User {
   updatedAt     DateTime       @updatedAt
   vehicles      Vehicle[]
   refreshTokens RefreshToken[]
+  /// Tokens (jetons) left to use the AI agent. Every change is in CreditEntry.
+  credits       Int            @default(0)
+  creditEntries CreditEntry[]
+  priceUnlocks  PriceUnlock[]
 }
 
 /// Refresh tokens are stored hashed (SHA-256) and rotated on every use.
@@ -201,4 +205,36 @@ model VehicleEvent {
   createdAt DateTime @default(now())
 
   @@index([vehicleId, createdAt])
+}
+
+/// Ledger of tokens: every gain (sign-up bonus, rewarded ad) and every use
+/// (car analysis, price unlock, refund). Never edited, only appended.
+model CreditEntry {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// + gained / - spent
+  delta     Int
+  /// signup_bonus | ad_reward | dev_reward | vehicle_analysis | price_unlock | refund | admin
+  reason    String   @db.VarChar(30)
+  /// What it is about: vehicle id, price key, AdMob transaction id, refunded entry id.
+  /// Unique per reason: the same reward or charge is never applied twice.
+  refId     String?  @db.VarChar(300)
+  /// Balance right after this entry.
+  balance   Int
+  createdAt DateTime @default(now())
+
+  @@unique([reason, refId])
+  @@index([userId, createdAt])
+}
+
+/// Prices of one maintenance item (for one car version) the owner unlocked with a token.
+model PriceUnlock {
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// "<maintenance plan key>|<item id>" (same key as PartPrices)
+  key       String   @db.VarChar(320)
+  createdAt DateTime @default(now())
+
+  @@id([userId, key])
 }

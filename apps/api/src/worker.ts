@@ -26,6 +26,7 @@ import { ensureMaintenancePlan, runMaintenancePlan } from "./maintenanceJobs.js"
 import { runPriceEnrichment, runPriceLookup } from "./priceJobs.js";
 import { findReusableProfile } from "./lib/specReuse.js";
 import { withDeclaredFuel } from "./lib/fuel.js";
+import { refundVehicleAnalyses } from "./lib/credits.js";
 import { logEventForVin } from "./lib/history.js";
 import { ensureIndicativePhotos } from "./lib/indicativePhotos.js";
 import { createQueueConnection } from "./lib/redis.js";
@@ -82,6 +83,9 @@ const worker = new Worker<VinJobData>(
           where: { vin },
           data: { status: "FAILED", error: (err as Error).message.slice(0, 500) },
         });
+        // Nobody pays for an analysis that did not work (charges since it was queued, 1 min margin).
+        const refunded = await refundVehicleAnalyses(vin, new Date(job.timestamp - 60_000));
+        if (refunded) log.info({ vin, refunded }, "Tokens refunded (analysis failed)");
       }
       if (err instanceof AgentRefusalError) return; // retrying would not help
       throw err; // BullMQ retries with exponential backoff
@@ -99,7 +103,7 @@ const priceWorker = new Worker<PriceJobData>(
   async (job) => {
     const finalAttempt = job.attemptsMade + 1 >= (job.opts.attempts ?? 1);
     log.info({ key: job.data.key }, "Looking up part prices");
-    await runPriceLookup(job.data, finalAttempt, log);
+    await runPriceLookup(job.data, finalAttempt, log, new Date(job.timestamp));
   },
   { connection: createQueueConnection(), concurrency: 3 },
 );

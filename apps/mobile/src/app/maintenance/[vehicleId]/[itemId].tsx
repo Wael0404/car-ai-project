@@ -7,12 +7,15 @@ import { CATEGORY_ICON } from "@/components/MaintenanceSection";
 import { PartOffers } from "@/components/PartOffers";
 import { RequireAuth } from "@/components/RequireAuth";
 import { RobotGuide } from "@/components/Robot";
+import { NoCreditsCard, tokens } from "@/components/Tokens";
 import { Button, Card, Pill, Screen, SectionTitle, Skeleton, Steps, Txt, type IconName } from "@/components/ui";
 import { t as tr } from "@/i18n";
+import { isNoCredits } from "@/lib/api";
+import { useCredits } from "@/lib/credits";
 import { tnd } from "@/lib/format";
 import { radius, space, useTheme } from "@/lib/theme";
-import type { Garage, PartPrices } from "@/lib/types";
-import { useGarages, usePartPrices } from "@/lib/vehicles";
+import type { Garage, LockedPrices, PartPrices } from "@/lib/types";
+import { useGarages, usePartPrices, useUnlockPrices } from "@/lib/vehicles";
 
 /** What to type in Google Maps to find a garage doing this job. */
 const GARAGE_QUERY: Record<string, string> = {
@@ -169,6 +172,48 @@ function PriceSearchSteps({ car, since }: { car: string; since: string }) {
   );
 }
 
+/**
+ * Prices not unlocked yet: what Robi will do and what it costs. Without
+ * enough tokens, a rewarded video first; the garages below stay free.
+ */
+function LockedCard({ data, vehicleId, itemId }: { data: LockedPrices; vehicleId: string; itemId: string }) {
+  const credits = useCredits();
+  const unlock = useUnlockPrices(vehicleId, itemId);
+  const balance = credits.data?.balance ?? data.balance;
+  const short = balance < data.cost || isNoCredits(unlock.error);
+  return (
+    <>
+      <RobotGuide mood="happy" title={tr("credits.locked.title")}>
+        {tr("credits.locked.text", { car: data.car, cost: tokens(data.cost) })}
+      </RobotGuide>
+      {short ? (
+        <NoCreditsCard
+          onEarned={(c) => {
+            if (c.balance >= data.cost) unlock.reset();
+          }}
+        />
+      ) : (
+        <View style={{ gap: space.sm }}>
+          <Button
+            label={tr("credits.locked.unlock", { cost: tokens(data.cost) })}
+            icon="pricetags-outline"
+            loading={unlock.isPending}
+            onPress={() => unlock.mutate()}
+          />
+          <Txt variant="caption" tone="muted" style={{ textAlign: "center" }}>
+            {tr("credits.locked.balance", { balance: tokens(balance) })}
+          </Txt>
+          {unlock.error ? (
+            <Txt tone="danger" accessibilityLiveRegion="polite">
+              {unlock.error.message}
+            </Txt>
+          ) : null}
+        </View>
+      )}
+    </>
+  );
+}
+
 function ItemScreen({ vehicleId, itemId }: { vehicleId: string; itemId: string }) {
   const t = useTheme();
   const prices = usePartPrices(vehicleId, itemId);
@@ -239,18 +284,24 @@ function ItemScreen({ vehicleId, itemId }: { vehicleId: string; itemId: string }
         </View>
       </View>
 
-      {prices.data.status === "PENDING" ? (
-        <RobotGuide mood="thinking" title={tr("parts.search.title")}>
-          <PriceSearchSteps car={car} since={prices.data.updatedAt} />
-        </RobotGuide>
+      {prices.data.status === "LOCKED" ? (
+        <LockedCard data={prices.data} vehicleId={vehicleId} itemId={itemId} />
       ) : (
-        <RobotGuide mood="happy" compact>
-          {tr("parts.intro")}
-        </RobotGuide>
-      )}
+        <>
+          {prices.data.status === "PENDING" ? (
+            <RobotGuide mood="thinking" title={tr("parts.search.title")}>
+              <PriceSearchSteps car={car} since={prices.data.updatedAt} />
+            </RobotGuide>
+          ) : (
+            <RobotGuide mood="happy" compact>
+              {tr("parts.intro")}
+            </RobotGuide>
+          )}
 
-      <SectionTitle>{tr("parts.section.parts")}</SectionTitle>
-      <Offers data={prices.data} icon={CATEGORY_ICON[item.category] ?? "build-outline"} />
+          <SectionTitle>{tr("parts.section.parts")}</SectionTitle>
+          <Offers data={prices.data} icon={CATEGORY_ICON[item.category] ?? "build-outline"} />
+        </>
+      )}
 
       <SectionTitle>{tr("parts.section.where")}</SectionTitle>
       <Button label={tr("parts.garages.openMaps")} icon="map-outline" onPress={() => Linking.openURL(mapsSearchUrl(query))} />
