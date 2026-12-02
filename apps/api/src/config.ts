@@ -32,8 +32,12 @@ const EnvSchema = z.object({
   CORS_ORIGINS: z.string().optional().default(""),
 
   /* Tokens (jetons) to use the AI agent. Tune with the real AdMob revenue. */
-  /** Given once to every new account. */
-  SIGNUP_CREDITS: z.coerce.number().int().min(0).max(100).default(3),
+  /**
+   * Given once to every new account: 6 = add a car (2) and see the prices
+   * of two maintenance items (2 + 2) before any ad. Raising it later does not
+   * change existing accounts (scripts/topup-signup-bonus.ts does, on purpose).
+   */
+  SIGNUP_CREDITS: z.coerce.number().int().min(0).max(100).default(6),
   /** Adding a car or analysing it again: AI analysis of the VIN (+ maintenance plan, photos). */
   CREDIT_COST_VEHICLE: z.coerce.number().int().min(0).max(100).default(2),
   /** Unlocking the shop prices of one maintenance item (AI price search). */

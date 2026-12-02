@@ -11,7 +11,7 @@ import { useCredits, useEarnToken, type EarnOutcome } from "@/lib/credits";
 import { radius, space, useTheme } from "@/lib/theme";
 import type { Credits } from "@/lib/types";
 
-/** "3 jetons" / "3 نقاط". */
+/** "6 jetons" / "6 نقاط". */
 export const tokens = (n: number) => tp("credits.count", n);
 
 /** Balance in the garage header; opens "Mes jetons". */
