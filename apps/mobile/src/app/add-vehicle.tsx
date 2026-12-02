@@ -141,7 +141,7 @@ function AddVehicleForm() {
                 accessibilityHint={tr("screens.addVehicle.nicknameHint")}
               />
               {short ? (
-                <NoCreditsCard onEarned={() => add.reset()} />
+                <NoCreditsCard needed={cost} onEarned={() => add.reset()} />
               ) : credits.data && cost > 0 ? (
                 <Txt variant="caption" tone="muted">
                   {tr("credits.addVehicle.cost", { cost: tokens(cost), balance: tokens(credits.data.balance) })}

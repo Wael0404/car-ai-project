@@ -288,7 +288,12 @@ function Settings({ v, onDeleted, startOpen }: { v: Vehicle; onDeleted: () => vo
           </>
         )}
         {isNoCredits(research.error) ? (
-          <NoCreditsCard onEarned={() => research.reset()} />
+          <NoCreditsCard
+            needed={researchCost}
+            onEarned={(c) => {
+              if (c.balance >= researchCost) research.reset();
+            }}
+          />
         ) : research.error ? (
           <Txt tone="danger" accessibilityLiveRegion="polite">
             {tr("vehicle.settings.researchFailed", { message: research.error.message })}

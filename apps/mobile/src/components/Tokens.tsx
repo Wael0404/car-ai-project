@@ -139,9 +139,10 @@ export function EarnTokenButton({ onEarned, variant = "primary" }: { onEarned?: 
   );
 }
 
-/** Shown when an action was refused for lack of tokens (HTTP 402). */
-export function NoCreditsCard({ onEarned }: { onEarned?: (c: Credits) => void }) {
+/** Shown when an action needs more tokens than the owner has (`needed`: its cost). */
+export function NoCreditsCard({ needed, onEarned }: { needed: number; onEarned?: (c: Credits) => void }) {
   const t = useTheme();
+  const { data } = useCredits();
   return (
     <Card style={{ gap: space.md, borderColor: t.warning }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
@@ -150,7 +151,13 @@ export function NoCreditsCard({ onEarned }: { onEarned?: (c: Credits) => void })
           {tr("credits.missing.title")}
         </Txt>
       </View>
-      <Txt tone="muted">{tr("credits.missing.text")}</Txt>
+      <Txt tone="muted">
+        {tr("credits.missing.text", {
+          needed: tokens(needed),
+          balance: tokens(data?.balance ?? 0),
+          reward: tokens(data?.prices.adReward ?? 1),
+        })}
+      </Txt>
       <EarnTokenButton onEarned={onEarned} />
     </Card>
   );

@@ -188,6 +188,7 @@ function LockedCard({ data, vehicleId, itemId }: { data: LockedPrices; vehicleId
       </RobotGuide>
       {short ? (
         <NoCreditsCard
+          needed={data.cost}
           onEarned={(c) => {
             if (c.balance >= data.cost) unlock.reset();
           }}

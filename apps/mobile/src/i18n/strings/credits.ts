@@ -48,7 +48,7 @@ export const fr = {
   "credits.uses.prices": "Comparer les prix des pièces d'un entretien dans les boutiques tunisiennes.",
   "credits.uses.free":
     "Gratuit : carnet d'entretien, rappels, historique, garages proches, et les prix déjà débloqués.",
-  "credits.uses.refund": "Si Robi n'y arrive pas, votre jeton vous est rendu automatiquement.",
+  "credits.uses.refund": "Si Robi n'y arrive pas, vos jetons vous sont rendus automatiquement.",
 
   // History
   "credits.history.title": "Historique",
@@ -58,12 +58,12 @@ export const fr = {
   "credits.reason.dev_reward": "Vidéo (test)",
   "credits.reason.vehicle_analysis": "Analyse d'une voiture",
   "credits.reason.price_unlock": "Prix des pièces",
-  "credits.reason.refund": "Jeton rendu",
+  "credits.reason.refund": "Remboursement",
   "credits.reason.admin": "Ajustement",
 
   // Not enough tokens
   "credits.missing.title": "Pas assez de jetons",
-  "credits.missing.text": "Regardez une courte vidéo pour gagner un jeton, puis réessayez.",
+  "credits.missing.text": "Il faut {needed}, vous avez {balance}. Chaque vidéo regardée jusqu'au bout rapporte {reward}.",
 
   // Locked prices (maintenance item screen)
   "credits.locked.title": "Je compare les prix pour vous",
@@ -74,7 +74,7 @@ export const fr = {
 
   // Cost notes
   "credits.addVehicle.cost": "L'analyse par Robi coûte {cost}. Votre solde : {balance}.",
-  "credits.research.cost": "Nouvelle analyse : {cost}. Rendu si elle échoue.",
+  "credits.research.cost": "Nouvelle analyse : {cost}. Remboursement automatique si elle échoue.",
 } as const;
 
 export const ar: { [K in keyof typeof fr]: string } = {
@@ -121,7 +121,7 @@ export const ar: { [K in keyof typeof fr]: string } = {
   "credits.uses.vehicle": "تحليل سيارة: يقرأ روبي رقم الهيكل ويجد بطاقتها الكاملة.",
   "credits.uses.prices": "مقارنة أسعار قطع الصيانة في المتاجر التونسية.",
   "credits.uses.free": "مجاناً: دفتر الصيانة، التذكيرات، السجلّ، الورشات القريبة، والأسعار المفتوحة سابقاً.",
-  "credits.uses.refund": "إذا لم ينجح روبي، تُعاد إليك نقطتك تلقائياً.",
+  "credits.uses.refund": "إذا لم ينجح روبي، تُعاد إليك نقاطك تلقائياً.",
 
   "credits.history.title": "السجلّ",
   "credits.history.empty": "لا توجد حركة حتى الآن.",
@@ -130,11 +130,11 @@ export const ar: { [K in keyof typeof fr]: string } = {
   "credits.reason.dev_reward": "فيديو (تجربة)",
   "credits.reason.vehicle_analysis": "تحليل سيارة",
   "credits.reason.price_unlock": "أسعار القطع",
-  "credits.reason.refund": "نقطة مُعادة",
+  "credits.reason.refund": "استرجاع",
   "credits.reason.admin": "تعديل",
 
   "credits.missing.title": "نقاطك غير كافية",
-  "credits.missing.text": "شاهد فيديو قصيراً لتربح نقطة، ثم أعد المحاولة.",
+  "credits.missing.text": "تحتاج إلى {needed}، ولديك {balance}. كل فيديو تشاهده حتى النهاية يمنحك {reward}.",
 
   "credits.locked.title": "أقارن الأسعار من أجلك",
   "credits.locked.text":
@@ -143,5 +143,5 @@ export const ar: { [K in keyof typeof fr]: string } = {
   "credits.locked.balance": "رصيدك: {balance}",
 
   "credits.addVehicle.cost": "تحليل روبي يكلّف {cost}. رصيدك: {balance}.",
-  "credits.research.cost": "تحليل جديد: {cost}. تُعاد إذا فشل.",
+  "credits.research.cost": "تحليل جديد: {cost}. استرجاع تلقائي إذا فشل.",
 };

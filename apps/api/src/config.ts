@@ -34,10 +34,10 @@ const EnvSchema = z.object({
   /* Tokens (jetons) to use the AI agent. Tune with the real AdMob revenue. */
   /** Given once to every new account. */
   SIGNUP_CREDITS: z.coerce.number().int().min(0).max(100).default(3),
-  /** Adding a car: AI analysis of the VIN (+ maintenance plan, photos). */
-  CREDIT_COST_VEHICLE: z.coerce.number().int().min(0).max(100).default(1),
-  /** Unlocking the shop prices and garages of one maintenance item. */
-  CREDIT_COST_PRICES: z.coerce.number().int().min(0).max(100).default(1),
+  /** Adding a car or analysing it again: AI analysis of the VIN (+ maintenance plan, photos). */
+  CREDIT_COST_VEHICLE: z.coerce.number().int().min(0).max(100).default(2),
+  /** Unlocking the shop prices of one maintenance item (AI price search). */
+  CREDIT_COST_PRICES: z.coerce.number().int().min(0).max(100).default(2),
   /** Tokens earned per rewarded ad watched to the end. */
   AD_REWARD_CREDITS: z.coerce.number().int().min(1).max(10).default(1),
   /** Rewarded ads per user and per day (limits abuse and ad fatigue). */
