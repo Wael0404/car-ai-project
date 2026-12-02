@@ -121,14 +121,16 @@ export function applyFonts(lang: "fr" | "ar") {
   const ar = lang === "ar";
   Object.assign(font, ar ? CAIRO : INTER);
   const lh = (n: number) => (ar ? Math.round(n * 1.25) : n);
-  Object.assign(type.display, { fontFamily: font.extrabold, letterSpacing: ar ? 0 : -0.6, lineHeight: lh(36) });
-  Object.assign(type.title, { fontFamily: font.bold, letterSpacing: ar ? 0 : -0.3, lineHeight: lh(28) });
-  Object.assign(type.heading, { fontFamily: font.semibold, lineHeight: lh(22) });
-  Object.assign(type.body, { fontFamily: font.regular, lineHeight: lh(22) });
-  Object.assign(type.bodyStrong, { fontFamily: font.semibold, lineHeight: lh(22) });
-  Object.assign(type.caption, { fontFamily: font.regular, lineHeight: lh(18) });
-  Object.assign(type.label, { fontFamily: font.semibold, letterSpacing: ar ? 0 : 0.6, textTransform: ar ? "none" : "uppercase", lineHeight: lh(16) });
-  Object.assign(type.micro, { fontFamily: font.regular, lineHeight: lh(15) });
+  // New objects, never changed in place: React Native freezes (in development)
+  // every style object it has already received, and changing one throws.
+  type.display = { ...type.display, fontFamily: font.extrabold, letterSpacing: ar ? 0 : -0.6, lineHeight: lh(36) };
+  type.title = { ...type.title, fontFamily: font.bold, letterSpacing: ar ? 0 : -0.3, lineHeight: lh(28) };
+  type.heading = { ...type.heading, fontFamily: font.semibold, lineHeight: lh(22) };
+  type.body = { ...type.body, fontFamily: font.regular, lineHeight: lh(22) };
+  type.bodyStrong = { ...type.bodyStrong, fontFamily: font.semibold, lineHeight: lh(22) };
+  type.caption = { ...type.caption, fontFamily: font.regular, lineHeight: lh(18) };
+  type.label = { ...type.label, fontFamily: font.semibold, letterSpacing: ar ? 0 : 0.6, textTransform: ar ? "none" : "uppercase", lineHeight: lh(16) };
+  type.micro = { ...type.micro, fontFamily: font.regular, lineHeight: lh(15) };
 }
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
