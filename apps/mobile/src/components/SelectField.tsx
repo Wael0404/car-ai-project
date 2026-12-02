@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Txt, type IconName } from "@/components/ui";
+import { t as tr } from "@/i18n";
 import { font, radius, space, type, useTheme } from "@/lib/theme";
 
 const fold = (s: string) =>
@@ -27,11 +28,14 @@ export function SelectField({
   disabled,
   disabledHint,
   loading,
+  optionLabel,
 }: {
   label: string;
   icon: IconName;
   value: string;
   options: string[];
+  /** Text shown for a stored option value (display only; onChange still gets the stored value). */
+  optionLabel?: (v: string) => string;
   onChange: (v: string) => void;
   placeholder: string;
   helper?: string;
@@ -45,9 +49,13 @@ export function SelectField({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
 
+  const show = (v: string) => (optionLabel ? optionLabel(v) : v);
   const q = fold(query);
-  const filtered = useMemo(() => (q ? options.filter((o) => fold(o).includes(q)) : options), [options, q]);
-  const exact = q !== "" && options.some((o) => fold(o) === q);
+  const filtered = useMemo(
+    () => (q ? options.filter((o) => fold(o).includes(q) || (optionLabel ? fold(optionLabel(o)).includes(q) : false)) : options),
+    [options, q, optionLabel],
+  );
+  const exact = q !== "" && options.some((o) => fold(o) === q || (optionLabel ? fold(optionLabel(o)) === q : false));
 
   function pick(v: string) {
     onChange(v);
@@ -62,8 +70,8 @@ export function SelectField({
       </Txt>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${label} : ${value || "non choisi"}`}
-        accessibilityHint="Ouvre la liste pour choisir"
+        accessibilityLabel={value ? tr("parts.field.valueA11y", { label, value: show(value) }) : tr("parts.select.emptyA11y", { label })}
+        accessibilityHint={tr("parts.select.a11yHint")}
         accessibilityState={{ disabled: !!disabled }}
         disabled={disabled}
         onPress={() => setOpen(true)}
@@ -82,7 +90,7 @@ export function SelectField({
       >
         <Ionicons name={icon} size={20} color={t.muted} />
         <Txt style={{ flex: 1, fontSize: 16, color: value ? t.text : t.muted }} numberOfLines={1}>
-          {value || placeholder}
+          {value ? show(value) : placeholder}
         </Txt>
         <Ionicons name="chevron-down" size={20} color={t.muted} />
       </Pressable>
@@ -101,7 +109,7 @@ export function SelectField({
           <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, justifyContent: "flex-end" }}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Fermer"
+              accessibilityLabel={tr("common.close")}
               onPress={() => setOpen(false)}
               style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: t.overlay }}
             />
@@ -121,7 +129,7 @@ export function SelectField({
                 <Txt variant="heading" accessibilityRole="header" style={{ flex: 1 }}>
                   {label}
                 </Txt>
-                <Pressable accessibilityRole="button" accessibilityLabel="Fermer" hitSlop={10} onPress={() => setOpen(false)}>
+                <Pressable accessibilityRole="button" accessibilityLabel={tr("common.close")} hitSlop={10} onPress={() => setOpen(false)}>
                   <Ionicons name="close" size={24} color={t.text} />
                 </Pressable>
               </View>
@@ -142,18 +150,18 @@ export function SelectField({
                 <TextInput
                   value={query}
                   onChangeText={setQuery}
-                  placeholder="Rechercher ou écrire"
+                  placeholder={tr("parts.select.searchPlaceholder")}
                   placeholderTextColor={t.muted}
                   autoCapitalize="characters"
                   autoCorrect={false}
                   autoFocus
                   returnKeyType="done"
                   onSubmitEditing={() => query.trim() && pick(filtered.length === 1 ? filtered[0]! : query.trim().toUpperCase())}
-                  accessibilityLabel={`Rechercher : ${label}`}
+                  accessibilityLabel={tr("parts.select.searchA11y", { label })}
                   style={[type.body, { flex: 1, color: t.text, paddingVertical: 12, fontSize: 16 }]}
                 />
                 {query ? (
-                  <Pressable accessibilityRole="button" accessibilityLabel="Effacer la recherche" hitSlop={10} onPress={() => setQuery("")}>
+                  <Pressable accessibilityRole="button" accessibilityLabel={tr("parts.select.clearSearch")} hitSlop={10} onPress={() => setQuery("")}>
                     <Ionicons name="close-circle" size={18} color={t.muted} />
                   </Pressable>
                 ) : null}
@@ -166,21 +174,26 @@ export function SelectField({
                 initialNumToRender={20}
                 ListHeaderComponent={
                   q && !exact ? (
-                    <OptionRow label={`Utiliser « ${query.trim().toUpperCase()} »`} hint="Tel qu'écrit sur la carte grise" icon="create-outline" onPress={() => pick(query.trim().toUpperCase())} />
+                    <OptionRow
+                      label={tr("parts.select.useTyped", { value: query.trim().toUpperCase() })}
+                      hint={tr("parts.select.useTypedHint")}
+                      icon="create-outline"
+                      onPress={() => pick(query.trim().toUpperCase())}
+                    />
                   ) : undefined
                 }
                 ListEmptyComponent={
                   loading ? (
                     <Txt tone="muted" style={{ padding: space.lg }}>
-                      Chargement de la liste…
+                      {tr("parts.select.loading")}
                     </Txt>
                   ) : !q ? (
                     <Txt tone="muted" style={{ padding: space.lg }}>
-                      Écrivez le nom tel qu'il figure sur la carte grise.
+                      {tr("parts.select.emptyHint")}
                     </Txt>
                   ) : undefined
                 }
-                renderItem={({ item }) => <OptionRow label={item} selected={fold(item) === fold(value)} onPress={() => pick(item)} />}
+                renderItem={({ item }) => <OptionRow label={show(item)} selected={fold(item) === fold(value)} onPress={() => pick(item)} />}
               />
             </View>
           </KeyboardAvoidingView>

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Modal, Platform, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button, Txt, type IconName } from "@/components/ui";
+import { getLang, t as tr } from "@/i18n";
 import { dateLongFr } from "@/lib/format";
 import { font, radius, space, useColorMode, useTheme } from "@/lib/theme";
 
@@ -57,8 +58,8 @@ export function DateField({
         mode: "date",
         minimumDate,
         maximumDate,
-        positiveButton: { label: "OK" },
-        negativeButton: { label: "Annuler" },
+        positiveButton: { label: tr("common.ok") },
+        negativeButton: { label: tr("common.cancel") },
         onValueChange: (_e, date) => onChange(toIso(date)),
       });
     } else {
@@ -75,8 +76,10 @@ export function DateField({
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`${label} : ${current ? dateLongFr(toIso(current)) : "non choisie"}`}
-          accessibilityHint="Ouvre le calendrier"
+          accessibilityLabel={
+            current ? tr("parts.field.valueA11y", { label, value: dateLongFr(toIso(current)) }) : tr("parts.date.emptyA11y", { label })
+          }
+          accessibilityHint={tr("parts.date.a11yHint")}
           onPress={open}
           style={({ pressed }) => ({
             flex: 1,
@@ -93,14 +96,14 @@ export function DateField({
         >
           <Ionicons name={icon} size={20} color={t.muted} />
           <Txt style={{ flex: 1, fontSize: 16, color: current ? t.text : t.muted }}>
-            {current ? dateLongFr(toIso(current)) : "Choisir une date"}
+            {current ? dateLongFr(toIso(current)) : tr("parts.date.placeholder")}
           </Txt>
           <Ionicons name="chevron-down" size={20} color={t.muted} />
         </Pressable>
         {current ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`Effacer : ${label}`}
+            accessibilityLabel={tr("parts.date.clearA11y", { label })}
             onPress={() => onChange(null)}
             style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}
           >
@@ -119,7 +122,7 @@ export function DateField({
           <View style={{ flex: 1, justifyContent: "flex-end" }}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Fermer"
+              accessibilityLabel={tr("common.close")}
               onPress={() => setIosOpen(false)}
               style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: t.overlay }}
             />
@@ -129,14 +132,14 @@ export function DateField({
                 value={iosDraft}
                 mode="date"
                 display="spinner"
-                locale="fr-FR"
+                locale={getLang() === "ar" ? "ar-TN" : "fr-FR"}
                 themeVariant={mode}
                 minimumDate={minimumDate}
                 maximumDate={maximumDate}
                 onValueChange={(_e, date) => setIosDraft(date)}
               />
               <Button
-                label="Valider"
+                label={tr("common.validate")}
                 onPress={() => {
                   onChange(toIso(iosDraft));
                   setIosOpen(false);

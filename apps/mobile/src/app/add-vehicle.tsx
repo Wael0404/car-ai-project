@@ -8,6 +8,7 @@ import { cleanHints, OwnerHintsFields } from "@/components/OwnerHintsFields";
 import { RequireAuth } from "@/components/RequireAuth";
 import { RobotGuide } from "@/components/Robot";
 import { Button, Field, Txt } from "@/components/ui";
+import { t as tr, dirIcon, type TKey } from "@/i18n";
 import { ApiError } from "@/lib/api";
 import { PAINT_COLORS, space, useTheme } from "@/lib/theme";
 import type { OwnerHints } from "@/lib/types";
@@ -15,19 +16,20 @@ import { useAddVehicle } from "@/lib/vehicles";
 import { useRobi } from "@/components/RobiToast";
 import { normalizeVin, vinError } from "@/lib/vin";
 
-const STEPS = ["Numéro VIN", "Carte grise", "Couleur"];
+const STEPS: TKey[] = ["screens.addVehicle.steps.vin", "screens.addVehicle.steps.card", "screens.addVehicle.steps.color"];
 
 function Progress({ step }: { step: number }) {
   const t = useTheme();
+  const params = { step: step + 1, total: STEPS.length, name: tr(STEPS[step]!) };
   return (
-    <View style={{ gap: space.sm }} accessibilityLabel={`Étape ${step + 1} sur ${STEPS.length} : ${STEPS[step]}`}>
+    <View style={{ gap: space.sm }} accessibilityLabel={tr("screens.addVehicle.progressLabel", params)}>
       <View style={{ flexDirection: "row", gap: 6 }}>
         {STEPS.map((s, i) => (
           <View key={s} style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: i <= step ? t.primary : t.border }} />
         ))}
       </View>
       <Txt variant="caption" tone="muted">
-        Étape {step + 1} sur {STEPS.length} · {STEPS[step]}
+        {tr("screens.addVehicle.progress", params)}
       </Txt>
     </View>
   );
@@ -51,7 +53,7 @@ function AddVehicleForm() {
   const serverError = add.error
     ? vinProblem
       ? add.error.message
-      : "Impossible de joindre le serveur. Vérifiez votre connexion, puis réessayez."
+      : tr("screens.addVehicle.serverError")
     : null;
 
   function submit() {
@@ -60,7 +62,7 @@ function AddVehicleForm() {
       {
         onSuccess: (vehicle) => {
           void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-          robi.say("J'analyse votre voiture : fiche, photos et plan d'entretien. Environ une minute.", { title: "Voiture ajoutée !", mood: "celebrate" });
+          robi.say(tr("screens.addVehicle.addedText"), { title: tr("screens.addVehicle.addedTitle"), mood: "celebrate" });
           router.replace({ pathname: "/vehicle/[id]", params: { id: vehicle.id } });
         },
         // Only a VIN problem sends the owner back to the first step; a network
@@ -80,26 +82,25 @@ function AddVehicleForm() {
 
           {step === 0 && (
             <>
-              <RobotGuide mood="happy" title="Où trouver le VIN ?">
-                Sur la carte grise, case E (« N° de série du type »). Il fait 17 caractères et se trouve aussi en bas du
-                pare-brise, côté conducteur.
+              <RobotGuide mood="happy" title={tr("screens.addVehicle.whereVinTitle")}>
+                {tr("screens.addVehicle.whereVinText")}
               </RobotGuide>
               <Field
-                label="Numéro VIN"
+                label={tr("screens.addVehicle.vinLabel")}
                 icon="finger-print-outline"
                 value={vin}
                 onChangeText={(v) => {
                   setVin(v.toUpperCase());
                   if (add.error) add.reset(); // the old server error no longer applies
                 }}
-                accessibilityHint="17 caractères, case E de la carte grise"
+                accessibilityHint={tr("screens.addVehicle.vinHint")}
                 placeholder="ZFA31200003E60330"
                 autoCapitalize="characters"
                 autoCorrect={false}
                 autoFocus
                 maxLength={21}
                 error={localError && normalized.length >= 17 ? localError : vinProblem ? serverError : null}
-                helper={localError && normalized.length < 17 ? localError : vinReady ? "Format correct" : undefined}
+                helper={localError && normalized.length < 17 ? localError : vinReady ? tr("screens.addVehicle.vinFormatOk") : undefined}
                 style={{ letterSpacing: 1.5, fontVariant: ["tabular-nums"] }}
               />
             </>
@@ -107,9 +108,8 @@ function AddVehicleForm() {
 
           {step === 1 && (
             <>
-              <RobotGuide mood="thinking" title="Pour être encore plus précis">
-                Ces informations de la carte grise m'aident à trouver la version exacte et le moteur. Vous pouvez passer
-                cette étape.
+              <RobotGuide mood="thinking" title={tr("screens.addVehicle.preciseTitle")}>
+                {tr("screens.addVehicle.preciseText")}
               </RobotGuide>
               <OwnerHintsFields value={hints} onChange={setHints} />
             </>
@@ -117,21 +117,21 @@ function AddVehicleForm() {
 
           {step === 2 && (
             <>
-              <RobotGuide mood="happy" title="Dernière étape">
-                Le VIN n'indique pas la couleur : choisissez-la, et donnez un surnom à votre voiture si vous voulez.
+              <RobotGuide mood="happy" title={tr("screens.addVehicle.lastTitle")}>
+                {tr("screens.addVehicle.lastText")}
               </RobotGuide>
               <View style={{ gap: space.md }}>
-                <Txt variant="bodyStrong">Couleur</Txt>
+                <Txt variant="bodyStrong">{tr("screens.addVehicle.colorLabel")}</Txt>
                 <ColorPicker value={color} onChange={setColor} />
               </View>
               <Field
-                label="Surnom (facultatif)"
+                label={tr("screens.addVehicle.nicknameLabel")}
                 icon="pricetag-outline"
                 value={nickname}
                 onChangeText={setNickname}
-                placeholder="Ma Panda"
+                placeholder={tr("screens.addVehicle.nicknamePlaceholder")}
                 maxLength={60}
-                accessibilityHint="Nom affiché à la place de la marque et du modèle"
+                accessibilityHint={tr("screens.addVehicle.nicknameHint")}
               />
               {serverError && !vinProblem ? (
                 <Txt tone="danger" accessibilityLiveRegion="polite">
@@ -143,15 +143,15 @@ function AddVehicleForm() {
         </ScrollView>
 
         <View style={{ padding: space.lg, gap: space.sm, borderTopWidth: 0.5, borderTopColor: t.border, backgroundColor: t.bg }}>
-          {step === 0 && <Button label="Continuer" icon="arrow-forward" onPress={() => setStep(1)} disabled={!vinReady} />}
+          {step === 0 && <Button label={tr("common.continue")} icon={dirIcon("arrow-forward")} onPress={() => setStep(1)} disabled={!vinReady} />}
           {step === 1 && (
             <>
-              <Button label="Continuer" icon="arrow-forward" onPress={() => setStep(2)} />
-              <Button label="Passer cette étape" variant="ghost" onPress={() => setStep(2)} />
+              <Button label={tr("common.continue")} icon={dirIcon("arrow-forward")} onPress={() => setStep(2)} />
+              <Button label={tr("screens.addVehicle.skipStep")} variant="ghost" onPress={() => setStep(2)} />
             </>
           )}
-          {step === 2 && <Button label="Ajouter ma voiture" icon="checkmark-circle-outline" onPress={submit} loading={add.isPending} />}
-          {step > 0 && !add.isPending && <Button label="Retour" variant="ghost" size="md" onPress={() => setStep(step - 1)} />}
+          {step === 2 && <Button label={tr("screens.addVehicle.submit")} icon="checkmark-circle-outline" onPress={submit} loading={add.isPending} />}
+          {step > 0 && !add.isPending && <Button label={tr("common.back")} variant="ghost" size="md" onPress={() => setStep(step - 1)} />}
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>

@@ -10,13 +10,28 @@ import { RequireAuth } from "@/components/RequireAuth";
 import { RobotGuide } from "@/components/Robot";
 import { useRobi } from "@/components/RobiToast";
 import { Appear, Button, Card, Pill, Row, Screen, ScrollTabs, SectionTitle, Skeleton, Steps, Txt } from "@/components/ui";
+import { t as tr, tp, type TKey } from "@/i18n";
 import { vehicleTitle } from "@/lib/format";
 import { space, useTheme } from "@/lib/theme";
 import type { Maintenance, OwnerHints, Vehicle } from "@/lib/types";
 import { useDeleteVehicle, useMaintenance, useResearchAgain, useSetFuel, useVehicle } from "@/lib/vehicles";
 
 type Tab = "entretien" | "carnet" | "historique" | "fiche" | "reglages";
-const CONFIDENCE = { high: "élevée", medium: "moyenne", low: "faible" } as const;
+const CONFIDENCE: Record<"high" | "medium" | "low", TKey> = {
+  high: "vehicle.specs.confidence.high",
+  medium: "vehicle.specs.confidence.medium",
+  low: "vehicle.specs.confidence.low",
+};
+
+/** Fuel values saved by the app ("Essence", "Diesel"...), shown in the owner's language. */
+const FUEL: Record<string, TKey> = {
+  Essence: "vehicle.fuel.essence",
+  Diesel: "vehicle.fuel.diesel",
+  Hybride: "vehicle.fuel.hybride",
+  Électrique: "vehicle.fuel.electrique",
+  GPL: "vehicle.fuel.gpl",
+};
+const fuelLabel = (fuel: string) => (Object.prototype.hasOwnProperty.call(FUEL, fuel) ? tr(FUEL[fuel]) : fuel);
 
 /** What Robi says on this car, depending on where the analysis stands. */
 /**
@@ -29,27 +44,27 @@ function FuelQuestion({ v, onOther }: { v: Vehicle; onOther: () => void }) {
   function answer(fuel: string) {
     setFuel.mutate(fuel, {
       onSuccess: () =>
-        robi.say(`Moteur ${fuel.toLowerCase()} : je n'affiche plus que les entretiens et les pièces faits pour lui.`, {
-          title: "C'est noté",
+        robi.say(tr("vehicle.fuel.saved", { fuel: fuelLabel(fuel).toLowerCase() }), {
+          title: tr("vehicle.noted"),
           mood: "celebrate",
         }),
     });
   }
   return (
-    <RobotGuide mood="thinking" title="Essence ou diesel ?">
+    <RobotGuide mood="thinking" title={tr("vehicle.fuel.title")}>
       <View style={{ gap: space.md, marginTop: 4 }}>
         <Txt variant="caption" tone="muted">
-          Je n'ai pas pu le trouver avec le VIN. Regardez la case P.3 de votre carte grise : ES = essence, GO = diesel.
+          {tr("vehicle.fuel.intro")}
         </Txt>
         <View style={{ flexDirection: "row", gap: space.sm }}>
           <View style={{ flex: 1 }}>
-            <Button label="Essence" variant="secondary" size="md" loading={setFuel.isPending && setFuel.variables === "Essence"} disabled={setFuel.isPending} onPress={() => answer("Essence")} />
+            <Button label={tr("vehicle.fuel.essence")} variant="secondary" size="md" loading={setFuel.isPending && setFuel.variables === "Essence"} disabled={setFuel.isPending} onPress={() => answer("Essence")} />
           </View>
           <View style={{ flex: 1 }}>
-            <Button label="Diesel" variant="secondary" size="md" loading={setFuel.isPending && setFuel.variables === "Diesel"} disabled={setFuel.isPending} onPress={() => answer("Diesel")} />
+            <Button label={tr("vehicle.fuel.diesel")} variant="secondary" size="md" loading={setFuel.isPending && setFuel.variables === "Diesel"} disabled={setFuel.isPending} onPress={() => answer("Diesel")} />
           </View>
         </View>
-        <Button label="Hybride, électrique ou GPL" variant="ghost" size="md" onPress={onOther} />
+        <Button label={tr("vehicle.fuel.other")} variant="ghost" size="md" onPress={onOther} />
         {setFuel.error ? <Txt tone="danger">{setFuel.error.message}</Txt> : null}
       </View>
     </RobotGuide>
@@ -64,20 +79,20 @@ function Guide({ v, m, onFix }: { v: Vehicle; m: Maintenance | undefined; onFix:
 
   if (v.status === "FAILED") {
     return (
-      <RobotGuide mood="alert" title="J'ai besoin d'un coup de main" action={{ label: "Compléter avec la carte grise", onPress: onFix }}>
-        Je n'ai pas réussi à identifier cette voiture avec le VIN seul. Recopiez quelques infos de la carte grise.
+      <RobotGuide mood="alert" title={tr("vehicle.guide.failedTitle")} action={{ label: tr("vehicle.guide.failedAction"), onPress: onFix }}>
+        {tr("vehicle.guide.failedText")}
       </RobotGuide>
     );
   }
   if (v.status === "PENDING" || searching3d || (v.status === "READY" && planPending)) {
     return (
-      <RobotGuide mood="thinking" title="J'analyse votre voiture">
+      <RobotGuide mood="thinking" title={tr("vehicle.guide.analyzingTitle")}>
         <View style={{ marginTop: space.sm }}>
           <Steps
             steps={[
-              { label: "Identification (VIN)", state: v.status === "READY" ? "done" : "active" },
-              { label: "Photos ou modèle 3D", state: v.status !== "READY" ? "todo" : searching3d ? "active" : "done" },
-              { label: "Plan d'entretien", state: v.status !== "READY" ? "todo" : planPending ? "active" : "done" },
+              { label: tr("vehicle.guide.stepIdentification"), state: v.status === "READY" ? "done" : "active" },
+              { label: tr("vehicle.guide.stepModel"), state: v.status !== "READY" ? "todo" : searching3d ? "active" : "done" },
+              { label: tr("vehicle.guide.stepPlan"), state: v.status !== "READY" ? "todo" : planPending ? "active" : "done" },
             ]}
           />
         </View>
@@ -87,23 +102,21 @@ function Guide({ v, m, onFix }: { v: Vehicle; m: Maintenance | undefined; onFix:
   if (!v.fuel) return <FuelQuestion v={v} onOther={onFix} />;
   if (v.mileageKm === null) {
     return (
-      <RobotGuide mood="happy" title="Votre voiture est prête">
-        Indiquez son kilométrage ci-dessous : je vous dirai exactement quoi changer et quand.
+      <RobotGuide mood="happy" title={tr("vehicle.guide.readyTitle")}>
+        {tr("vehicle.guide.readyText")}
       </RobotGuide>
     );
   }
   if (overdue > 0) {
     return (
-      <RobotGuide mood="alert" title={`${overdue} entretien${overdue > 1 ? "s" : ""} à faire maintenant`} compact>
-        Touchez un élément pour voir le prix des pièces et les garages près de chez vous.
+      <RobotGuide mood="alert" title={tp("vehicle.guide.overdueTitle", overdue)} compact>
+        {tr("vehicle.guide.overdueText")}
       </RobotGuide>
     );
   }
   return (
     <RobotGuide mood="happy" compact>
-      {soon > 0
-        ? `Tout va bien. ${soon} entretien${soon > 1 ? "s" : ""} à prévoir bientôt.`
-        : "Tout est à jour. Pensez à mettre à jour le kilométrage de temps en temps."}
+      {soon > 0 ? tp("vehicle.guide.soon", soon) : tr("vehicle.guide.upToDate")}
     </RobotGuide>
   );
 }
@@ -118,43 +131,43 @@ function Specs({ v }: { v: Vehicle }) {
       {check?.status === "conflict" && (
         <Card style={{ borderColor: t.danger, borderWidth: 1 }}>
           <Txt variant="bodyStrong" tone="danger">
-            Le VIN ne correspond pas à votre carte grise
+            {tr("vehicle.specs.conflictTitle")}
           </Txt>
-          <Txt tone="muted">{check.explanation || "Vérifiez le VIN saisi (case E de la carte grise)."}</Txt>
+          <Txt tone="muted">{check.explanation || tr("vehicle.specs.conflictHint")}</Txt>
         </Card>
       )}
       <Card>
         <Txt>{p.summary}</Txt>
-        <Pill label={`Fiabilité ${CONFIDENCE[p.confidence]}`} tone={p.confidence === "high" ? "success" : "warning"} icon="shield-checkmark" />
+        <Pill label={tr(CONFIDENCE[p.confidence])} tone={p.confidence === "high" ? "success" : "warning"} icon="shield-checkmark" />
       </Card>
-      <SectionTitle>Identité</SectionTitle>
+      <SectionTitle>{tr("vehicle.specs.identity")}</SectionTitle>
       <Card style={{ gap: 0 }}>
-        <Row label="Marque" value={p.make} />
-        <Row label="Modèle" value={p.model} />
-        <Row label="Génération" value={p.generation} />
-        <Row label="Version" value={p.bodyVariant && p.bodyVariant !== "standard" ? p.bodyVariant : "Standard"} />
-        <Row label="Finition" value={p.trim} />
-        <Row label="Année modèle" value={p.modelYear} />
-        <Row label="Carrosserie" value={p.bodyType} />
-        <Row label="Portes" value={p.doors} />
-        <Row label="Places" value={p.seats} />
-        <Row label="VIN" value={v.vin} />
+        <Row label={tr("vehicle.specs.make")} value={p.make} />
+        <Row label={tr("vehicle.specs.model")} value={p.model} />
+        <Row label={tr("vehicle.specs.generation")} value={p.generation} />
+        <Row label={tr("vehicle.specs.version")} value={p.bodyVariant && p.bodyVariant !== "standard" ? p.bodyVariant : tr("vehicle.specs.standard")} />
+        <Row label={tr("vehicle.specs.trim")} value={p.trim} />
+        <Row label={tr("vehicle.specs.modelYear")} value={p.modelYear} />
+        <Row label={tr("vehicle.specs.bodyType")} value={p.bodyType} />
+        <Row label={tr("vehicle.specs.doors")} value={p.doors} />
+        <Row label={tr("vehicle.specs.seats")} value={p.seats} />
+        <Row label={tr("vehicle.specs.vin")} value={v.vin} />
       </Card>
-      <SectionTitle>Mécanique</SectionTitle>
+      <SectionTitle>{tr("vehicle.specs.mechanics")}</SectionTitle>
       <Card style={{ gap: 0 }}>
-        <Row label="Moteur" value={e.description} />
-        <Row label="Cylindrée" value={e.displacementL ? `${e.displacementL.toFixed(1)} L` : null} />
-        <Row label="Cylindres" value={e.cylinders} />
-        <Row label="Puissance" value={e.powerHp ? `${e.powerHp} ch` : null} />
-        <Row label="Carburant" value={v.fuel ?? e.fuelType ?? "À indiquer"} />
-        <Row label="Boîte" value={p.transmission} />
-        <Row label="Transmission" value={p.drivetrain} />
-        <Row label="Constructeur" value={p.manufacturer} />
-        <Row label="Pays d'assemblage" value={p.plantCountry} />
+        <Row label={tr("vehicle.specs.engine")} value={e.description} />
+        <Row label={tr("vehicle.specs.displacement")} value={e.displacementL ? `${e.displacementL.toFixed(1)} L` : null} />
+        <Row label={tr("vehicle.specs.cylinders")} value={e.cylinders} />
+        <Row label={tr("vehicle.specs.power")} value={e.powerHp ? tr("vehicle.specs.powerHp", { hp: e.powerHp }) : null} />
+        <Row label={tr("vehicle.specs.fuel")} value={fuelLabel(v.fuel ?? e.fuelType ?? tr("vehicle.specs.toFill"))} />
+        <Row label={tr("vehicle.specs.gearbox")} value={p.transmission} />
+        <Row label={tr("vehicle.specs.drivetrain")} value={p.drivetrain} />
+        <Row label={tr("vehicle.specs.manufacturer")} value={p.manufacturer} />
+        <Row label={tr("vehicle.specs.plantCountry")} value={p.plantCountry} />
       </Card>
       {p.sources.length > 0 && (
         <>
-          <SectionTitle>Sources</SectionTitle>
+          <SectionTitle>{tr("vehicle.specs.sources")}</SectionTitle>
           <Card>
             {p.sources.slice(0, 6).map((url) => (
               <Txt key={url} variant="caption" tone="primary" numberOfLines={1} onPress={() => Linking.openURL(url)}>
@@ -177,18 +190,18 @@ function Settings({ v, onDeleted, startOpen }: { v: Vehicle; onDeleted: () => vo
   const [hints, setHints] = useState<OwnerHints>(() => prefillHints(v));
 
   function confirmDelete() {
-    Alert.alert("Supprimer cette voiture ?", "Elle sera retirée de votre compte, avec son suivi d'entretien.", [
-      { text: "Annuler", style: "cancel" },
+    Alert.alert(tr("vehicle.settings.deleteTitle"), tr("vehicle.settings.deleteMessage"), [
+      { text: tr("common.cancel"), style: "cancel" },
       {
-        text: "Supprimer",
+        text: tr("common.delete"),
         style: "destructive",
         onPress: () =>
           remove.mutate(v.id, {
             onSuccess: () => {
-              robi.say("La voiture est retirée de votre compte.");
+              robi.say(tr("vehicle.settings.deleted"));
               onDeleted();
             },
-            onError: (err) => Alert.alert("Suppression impossible", err.message),
+            onError: (err) => Alert.alert(tr("vehicle.settings.deleteFailed"), err.message),
           }),
       },
     ]);
@@ -196,16 +209,20 @@ function Settings({ v, onDeleted, startOpen }: { v: Vehicle; onDeleted: () => vo
 
   return (
     <View style={{ gap: space.lg }}>
-      <SectionTitle>Identification</SectionTitle>
+      <SectionTitle>{tr("vehicle.settings.identification")}</SectionTitle>
       <Card style={{ gap: space.lg }}>
         {!editing ? (
           <>
             <Txt tone="muted">
-              {v.profile ? `Robi a identifié : ${vehicleTitle(v)}${v.profile.modelYear ? ` (${v.profile.modelYear})` : ""}.` : "Voiture pas encore identifiée."}{" "}
-              Si ce n'est pas votre voiture, corrigez les informations avec votre carte grise.
+              {v.profile
+                ? v.profile.modelYear
+                  ? tr("vehicle.settings.identifiedYear", { car: vehicleTitle(v), year: v.profile.modelYear })
+                  : tr("vehicle.settings.identified", { car: vehicleTitle(v) })
+                : tr("vehicle.settings.notIdentified")}{" "}
+              {tr("vehicle.settings.notYourCarHint")}
             </Txt>
             <Button
-              label="Ce n'est pas ma voiture ?"
+              label={tr("vehicle.settings.notMyCar")}
               icon="create-outline"
               variant="secondary"
               onPress={() => {
@@ -217,11 +234,11 @@ function Settings({ v, onDeleted, startOpen }: { v: Vehicle; onDeleted: () => vo
         ) : (
           <>
             <Txt tone="muted">
-              J'ai rempli ce que je sais déjà. Vérifiez avec votre carte grise et corrigez ce qui ne va pas, puis relancez la recherche.
+              {tr("vehicle.settings.editIntro")}
             </Txt>
             <OwnerHintsFields value={hints} onChange={setHints} />
             <Button
-              label="Relancer la recherche"
+              label={tr("vehicle.settings.researchAgain")}
               icon="refresh"
               disabled={v.status === "PENDING" || !hints.make}
               loading={research.isPending}
@@ -229,26 +246,26 @@ function Settings({ v, onDeleted, startOpen }: { v: Vehicle; onDeleted: () => vo
                 research.mutate(cleanHints(hints), {
                   onSuccess: () => {
                     setEditing(false);
-                    robi.say("Je relance l'analyse avec les infos de votre carte grise.", { title: "C'est parti", mood: "thinking" });
+                    robi.say(tr("vehicle.settings.researchStarted"), { title: tr("vehicle.settings.letsGo"), mood: "thinking" });
                   },
                 })
               }
             />
-            <Button label="Annuler" variant="ghost" size="md" onPress={() => setEditing(false)} />
+            <Button label={tr("common.cancel")} variant="ghost" size="md" onPress={() => setEditing(false)} />
           </>
         )}
         {research.error ? (
           <Txt tone="danger" accessibilityLiveRegion="polite">
-            La recherche n'a pas pu être relancée : {research.error.message}
+            {tr("vehicle.settings.researchFailed", { message: research.error.message })}
           </Txt>
         ) : research.isSuccess ? (
           <Txt tone="success" accessibilityLiveRegion="polite">
-            C'est parti : je relance l'analyse avec vos informations.
+            {tr("vehicle.settings.researchSuccess")}
           </Txt>
         ) : null}
       </Card>
 
-      <Button label="Supprimer cette voiture" icon="trash-outline" variant="danger" onPress={confirmDelete} loading={remove.isPending} />
+      <Button label={tr("vehicle.settings.deleteCar")} icon="trash-outline" variant="danger" onPress={confirmDelete} loading={remove.isPending} />
     </View>
   );
 }
@@ -263,8 +280,8 @@ function Dashboard({ id }: { id: string }) {
   if (!v && error) {
     return (
       <Screen>
-        <RobotGuide mood="alert" title="Connexion impossible" action={{ label: "Réessayer", onPress: () => void refetch() }}>
-          Je n'arrive pas à charger cette voiture. Vérifiez votre connexion internet.
+        <RobotGuide mood="alert" title={tr("common.connectionTitle")} action={{ label: tr("common.retry"), onPress: () => void refetch() }}>
+          {tr("vehicle.loadError")}
         </RobotGuide>
       </Screen>
     );
@@ -291,7 +308,7 @@ function Dashboard({ id }: { id: string }) {
       </Card>
       {credit ? (
         <Txt variant="micro" tone="muted" onPress={() => Linking.openURL(credit.url)}>
-          Modèle 3D « {credit.title} » par {credit.author}
+          {tr("vehicle.model3dCredit", { title: credit.title, author: credit.author })}
           {credit.license ? ` (${credit.license})` : ""}
         </Txt>
       ) : null}
@@ -301,8 +318,8 @@ function Dashboard({ id }: { id: string }) {
         {p ? (
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
             {p.modelYear ? <Pill label={String(p.modelYear)} icon="calendar" /> : null}
-            {v.fuel ? <Pill label={v.fuel} icon={v.fuel === "Électrique" ? "flash" : "water"} tone="primary" /> : <Pill label="Carburant à indiquer" icon="help-circle" tone="warning" />}
-            <Pill label={p.bodyVariant && p.bodyVariant !== "standard" ? p.bodyVariant : "Version standard"} icon="car-sport" />
+            {v.fuel ? <Pill label={fuelLabel(v.fuel)} icon={v.fuel === "Électrique" ? "flash" : "water"} tone="primary" /> : <Pill label={tr("vehicle.fuelToFill")} icon="help-circle" tone="warning" />}
+            <Pill label={p.bodyVariant && p.bodyVariant !== "standard" ? p.bodyVariant : tr("vehicle.standardVersion")} icon="car-sport" />
           </View>
         ) : null}
       </View>
@@ -320,11 +337,11 @@ function Dashboard({ id }: { id: string }) {
         value={tab}
         onChange={setTab}
         options={[
-          { value: "entretien", label: "Entretien", icon: "construct-outline" },
-          { value: "carnet", label: "Carnet de vidange", icon: "water-outline" },
-          { value: "historique", label: "Historique", icon: "time-outline" },
-          { value: "fiche", label: "Fiche", icon: "document-text-outline" },
-          { value: "reglages", label: "Réglages", icon: "options-outline" },
+          { value: "entretien", label: tr("vehicle.tabs.entretien"), icon: "construct-outline" },
+          { value: "carnet", label: tr("vehicle.tabs.carnet"), icon: "water-outline" },
+          { value: "historique", label: tr("vehicle.tabs.historique"), icon: "time-outline" },
+          { value: "fiche", label: tr("vehicle.tabs.fiche"), icon: "document-text-outline" },
+          { value: "reglages", label: tr("vehicle.tabs.reglages"), icon: "options-outline" },
         ]}
       />
 
@@ -341,13 +358,13 @@ function Dashboard({ id }: { id: string }) {
           />
         ) : (
           <Card>
-            <Txt tone="muted">Le plan d'entretien apparaîtra dès que j'aurai identifié votre voiture.</Txt>
+            <Txt tone="muted">{tr("vehicle.planAfterIdentification")}</Txt>
           </Card>
         ))}
       {tab === "carnet" && (
         <View style={{ gap: space.lg }}>
           <RobotGuide mood="happy" compact>
-            Chaque vidange avec sa date et son kilométrage, et ce qu'il reste avant la prochaine.
+            {tr("vehicle.carnetIntro")}
           </RobotGuide>
           <OilLogCard vehicleId={v.id} mileageKm={v.mileageKm} />
         </View>
@@ -358,7 +375,7 @@ function Dashboard({ id }: { id: string }) {
           <Specs v={v} />
         ) : (
           <Card>
-            <Txt tone="muted">La fiche technique apparaîtra à la fin de l'analyse.</Txt>
+            <Txt tone="muted">{tr("vehicle.specsAfterAnalysis")}</Txt>
           </Card>
         ))}
       {tab === "reglages" && <Settings v={v} startOpen={fixRequested || v.status === "FAILED"} onDeleted={() => router.back()} />}

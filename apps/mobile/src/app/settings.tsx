@@ -4,14 +4,15 @@ import { RequireAuth } from "@/components/RequireAuth";
 import { RobotGuide } from "@/components/Robot";
 import { Button, Card, Screen, SectionTitle, Txt, type IconName } from "@/components/ui";
 import { useLanguage } from "@/components/LanguageProvider";
-import { t as tr, type Lang } from "@/i18n";
+import { t as tr, type Lang, type TKey } from "@/i18n";
 import { useAuth } from "@/lib/auth";
 import { radius, space, useTheme, useThemePreference, type ThemePreference } from "@/lib/theme";
 
-const OPTIONS: Array<{ value: ThemePreference; label: string; hint: string; icon: IconName }> = [
-  { value: "light", label: "Clair (par défaut)", hint: "Fond blanc, idéal en plein jour", icon: "sunny-outline" },
-  { value: "dark", label: "Sombre", hint: "Fond sombre, reposant le soir", icon: "moon-outline" },
-  { value: "system", label: "Automatique", hint: "Suit le réglage du téléphone", icon: "phone-portrait-outline" },
+// Text keys, translated while rendering.
+const OPTIONS: Array<{ value: ThemePreference; label: TKey; hint: TKey; icon: IconName }> = [
+  { value: "light", label: "screens.settings.theme.light", hint: "screens.settings.theme.lightHint", icon: "sunny-outline" },
+  { value: "dark", label: "screens.settings.theme.dark", hint: "screens.settings.theme.darkHint", icon: "moon-outline" },
+  { value: "system", label: "screens.settings.theme.system", hint: "screens.settings.theme.systemHint", icon: "phone-portrait-outline" },
 ];
 
 /** Français / العربية: texts, fonts and direction switch at once. */
@@ -70,21 +71,21 @@ function SettingsScreen() {
   const { signOut } = useAuth();
 
   function confirmSignOut() {
-    Alert.alert("Se déconnecter ?", "Vos voitures restent enregistrées dans votre compte.", [
-      { text: "Annuler", style: "cancel" },
-      { text: "Se déconnecter", style: "destructive", onPress: () => void signOut() },
+    Alert.alert(tr("screens.settings.signOutTitle"), tr("screens.settings.signOutText"), [
+      { text: tr("common.cancel"), style: "cancel" },
+      { text: tr("screens.settings.signOut"), style: "destructive", onPress: () => void signOut() },
     ]);
   }
 
   return (
     <Screen>
       <RobotGuide mood="happy" compact>
-        Choisissez l'apparence qui vous convient. Vos données sont enregistrées en toute sécurité dans votre compte.
+        {tr("screens.settings.intro")}
       </RobotGuide>
 
       <LanguageChoice />
 
-      <SectionTitle>Apparence</SectionTitle>
+      <SectionTitle>{tr("screens.settings.appearance")}</SectionTitle>
       <Card padded={false} style={{ overflow: "hidden" }}>
         {OPTIONS.map((o, i) => {
           const active = preference === o.value;
@@ -93,7 +94,7 @@ function SettingsScreen() {
               key={o.value}
               accessibilityRole="radio"
               accessibilityState={{ selected: active }}
-              accessibilityLabel={`${o.label}. ${o.hint}`}
+              accessibilityLabel={`${tr(o.label)}. ${tr(o.hint)}`}
               onPress={() => setPreference(o.value)}
               style={({ pressed }) => ({
                 flexDirection: "row",
@@ -110,9 +111,9 @@ function SettingsScreen() {
                 <Ionicons name={o.icon} size={20} color={active ? t.primary : t.muted} />
               </View>
               <View style={{ flex: 1 }}>
-                <Txt variant="bodyStrong">{o.label}</Txt>
+                <Txt variant="bodyStrong">{tr(o.label)}</Txt>
                 <Txt variant="caption" tone="muted">
-                  {o.hint}
+                  {tr(o.hint)}
                 </Txt>
               </View>
               <Ionicons name={active ? "radio-button-on" : "radio-button-off"} size={22} color={active ? t.primary : t.muted} />
@@ -121,8 +122,8 @@ function SettingsScreen() {
         })}
       </Card>
 
-      <SectionTitle>Compte</SectionTitle>
-      <Button label="Se déconnecter" icon="log-out-outline" variant="danger" onPress={confirmSignOut} />
+      <SectionTitle>{tr("screens.settings.account")}</SectionTitle>
+      <Button label={tr("screens.settings.signOut")} icon="log-out-outline" variant="danger" onPress={confirmSignOut} />
     </Screen>
   );
 }

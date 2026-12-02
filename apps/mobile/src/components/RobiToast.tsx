@@ -3,6 +3,7 @@ import { AccessibilityInfo, Animated, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Robot, type RobotMood } from "@/components/Robot";
 import { Txt } from "@/components/ui";
+import { t as tr } from "@/i18n";
 import { useReduceMotion } from "@/lib/motion";
 import { radius, space, useTheme } from "@/lib/theme";
 
@@ -112,14 +113,14 @@ function RobiBubble({ message, bottomInset, onDone }: { message: Message; bottom
       >
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`${[message.title, message.text].filter(Boolean).join(". ")}. Toucher pour fermer`}
+          accessibilityLabel={tr("ui.toast.a11y", { message: [message.title, message.text].filter(Boolean).join(". ") })}
           onPress={() => leave(160)}
           style={{
             flexDirection: "row",
             alignItems: "center",
             gap: space.md,
             padding: space.md,
-            paddingRight: space.lg,
+            paddingEnd: space.lg,
             borderRadius: radius.lg,
             backgroundColor: t.card,
             borderWidth: 1,

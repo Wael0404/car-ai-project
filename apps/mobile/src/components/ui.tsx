@@ -18,6 +18,7 @@ import {
   type ScrollViewInstance,
   type ViewStyle,
 } from "react-native";
+import { t as tr, isRTL } from "@/i18n";
 import { useReduceMotion } from "@/lib/motion";
 import { radius, space, type, useTheme } from "@/lib/theme";
 
@@ -262,7 +263,7 @@ export function Row({ label, value }: { label: string; value: string | number | 
       <Txt variant="caption" tone="muted" style={{ flex: 1 }}>
         {label}
       </Txt>
-      <Txt variant="caption" style={{ flex: 1.4, textAlign: "right", fontFamily: type.bodyStrong.fontFamily }}>
+      <Txt variant="caption" style={{ flex: 1.4, textAlign: isRTL() ? "left" : "right", fontFamily: type.bodyStrong.fontFamily }}>
         {String(value)}
       </Txt>
     </View>
@@ -447,7 +448,7 @@ function StepRow({ label, state }: { label: string; state: StepState }) {
     <View
       style={{ flexDirection: "row", alignItems: "center", gap: space.md }}
       accessible
-      accessibilityLabel={`${label} : ${state === "done" ? "terminé" : state === "active" ? "en cours" : "à venir"}`}
+      accessibilityLabel={tr(state === "done" ? "ui.steps.done" : state === "active" ? "ui.steps.active" : "ui.steps.todo", { label })}
     >
       <View style={{ width: 26, height: 26, alignItems: "center", justifyContent: "center" }}>
         {state === "active" ? (

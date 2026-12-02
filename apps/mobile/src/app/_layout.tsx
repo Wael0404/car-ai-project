@@ -47,11 +47,11 @@ function AppStack() {
         <Stack.Screen name="welcome" options={{ headerShown: false, animation: "fade" }} />
         <Stack.Screen name="login" options={{ headerShown: false, animation: "fade" }} />
         <Stack.Screen name="garage" options={{ headerShown: false }} />
-        <Stack.Screen name="settings" options={{ title: tr("screens.settings.title" as never) }} />
+        <Stack.Screen name="settings" options={{ title: tr("screens.settings.title") }} />
         <Stack.Screen
           name="add-vehicle"
           options={{
-            title: tr("screens.addVehicle.title" as never),
+            title: tr("screens.addVehicle.title"),
             presentation: "modal",
             // A modal needs a visible way out on iOS.
             headerLeft: () => (
@@ -64,7 +64,7 @@ function AppStack() {
           }}
         />
         <Stack.Screen name="vehicle/[id]" options={{ title: "" }} />
-        <Stack.Screen name="maintenance/[vehicleId]/[itemId]" options={{ title: tr("parts.screenTitle" as never) }} />
+        <Stack.Screen name="maintenance/[vehicleId]/[itemId]" options={{ title: tr("parts.screenTitle") }} />
       </Stack>
     </>
   );

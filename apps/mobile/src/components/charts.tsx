@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Pressable, View, type GestureResponderEvent } from "react-native";
 import Svg, { Circle, Line, Path, Text as SvgText } from "react-native-svg";
 import { Txt } from "@/components/ui";
+import { t as tr } from "@/i18n";
 import { font, space, useTheme } from "@/lib/theme";
 
 /**
@@ -198,18 +199,18 @@ export function BarChart({
             )}
             {sel && (
               <SvgText x={Math.min(Math.max(AXIS_W + selected! * slot + slot / 2, AXIS_W + 50), AXIS_W + plotW - 50)} y={14} fontSize={12} fill={t.text} textAnchor="middle" fontFamily={font.semibold}>
-                {`${sel.longLabel} : ${formatValue(sel.value)}`}
+                {tr("history.labelValue", { label: sel.longLabel, value: formatValue(sel.value) })}
               </SvgText>
             )}
           </Svg>
-          {/* Tap targets: the whole slot, bigger than the bar. */}
-          <View style={{ position: "absolute", left: AXIS_W, top: 0, bottom: 0, width: plotW, flexDirection: "row" }}>
+          {/* Tap targets: the whole slot, bigger than the bar. The chart is not mirrored in Arabic, so neither are they. */}
+          <View style={{ position: "absolute", left: AXIS_W, top: 0, bottom: 0, width: plotW, flexDirection: "row", direction: "ltr" }}>
             {bars.map((b, i) => (
               <Pressable
                 key={b.key}
                 style={{ flex: 1 }}
                 accessibilityRole="button"
-                accessibilityLabel={`${b.longLabel} : ${formatValue(b.value)}`}
+                accessibilityLabel={tr("history.labelValue", { label: b.longLabel, value: formatValue(b.value) })}
                 onPress={() => {
                   void Haptics.selectionAsync().catch(() => {});
                   setSelected(i);
@@ -230,7 +231,16 @@ export function RankBars({ rows, formatValue }: { rows: Array<{ key: string; lab
   return (
     <View style={{ gap: space.md }}>
       {rows.map((r) => (
-        <View key={r.key} style={{ gap: 6 }} accessible accessibilityLabel={`${r.label} : ${formatValue(r.value)}${r.sub ? `, ${r.sub}` : ""}`}>
+        <View
+          key={r.key}
+          style={{ gap: 6 }}
+          accessible
+          accessibilityLabel={
+            r.sub
+              ? tr("history.labelValueSub", { label: r.label, value: formatValue(r.value), sub: r.sub })
+              : tr("history.labelValue", { label: r.label, value: formatValue(r.value) })
+          }
+        >
           <View style={{ flexDirection: "row", justifyContent: "space-between", gap: space.sm }}>
             <Txt variant="caption" style={{ flex: 1 }}>
               {r.label}

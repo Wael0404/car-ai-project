@@ -2,7 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { Pressable, View } from "react-native";
 import { Txt } from "@/components/ui";
-import { PAINT_COLORS, space, useTheme } from "@/lib/theme";
+import { PAINT_COLORS, paintColorName, space, useTheme } from "@/lib/theme";
 
 /** Light paints need a dark check mark to stay visible. */
 const isLight = (hex: string) => {
@@ -22,7 +22,7 @@ export function ColorPicker({ value, onChange }: { value: string; onChange: (hex
             <Pressable
               key={c.hex}
               accessibilityRole="radio"
-              accessibilityLabel={c.name}
+              accessibilityLabel={paintColorName(c.hex)}
               accessibilityState={{ selected: active }}
               onPress={() => {
                 void Haptics.selectionAsync().catch(() => {});
@@ -48,7 +48,7 @@ export function ColorPicker({ value, onChange }: { value: string; onChange: (hex
       </View>
       {selected ? (
         <Txt variant="caption" tone="muted">
-          {selected.name}
+          {paintColorName(selected.hex)}
         </Txt>
       ) : null}
     </View>

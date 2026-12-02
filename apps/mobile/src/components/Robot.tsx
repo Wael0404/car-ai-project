@@ -3,6 +3,7 @@ import { memo, useEffect, useState, type ReactNode } from "react";
 import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, View } from "react-native";
 import Svg, { Circle, Ellipse, G, Path, Rect } from "react-native-svg";
 import { Button, Txt } from "@/components/ui";
+import { t as tr, isRTL } from "@/i18n";
 import { useReduceMotion } from "@/lib/motion";
 import { radius, space, useTheme } from "@/lib/theme";
 
@@ -272,13 +273,13 @@ export const Robot = memo(function Robot({
 
   if (!onPress) {
     return (
-      <View accessible accessibilityLabel="Robi, votre assistant" style={{ width: size, height: size }}>
+      <View accessible accessibilityLabel={tr("common.robiName")} style={{ width: size, height: size }}>
         {robot}
       </View>
     );
   }
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel="Robi, votre assistant" onPress={poke} hitSlop={8} style={{ width: size, height: size }}>
+    <Pressable accessibilityRole="button" accessibilityLabel={tr("common.robiName")} onPress={poke} hitSlop={8} style={{ width: size, height: size }}>
       {robot}
     </Pressable>
   );
@@ -299,7 +300,7 @@ function TypingDots() {
     return () => a.stop();
   }, [dots]);
   return (
-    <View style={{ flexDirection: "row", gap: 5, paddingVertical: 6 }} accessibilityLabel="Robi écrit">
+    <View style={{ flexDirection: "row", gap: 5, paddingVertical: 6 }} accessibilityLabel={tr("ui.robot.typing")}>
       {dots.map((d, i) => (
         <Animated.View
           key={i}
@@ -400,13 +401,19 @@ export function RobotGuide({
           {
             opacity: pop,
             transform: [
-              { translateX: pop.interpolate({ inputRange: [0, 1], outputRange: [-10, 0] }) },
+              { translateX: pop.interpolate({ inputRange: [0, 1], outputRange: [isRTL() ? 10 : -10, 0] }) },
               { scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] }) },
             ],
           },
         ]}
       >
-        <View style={[styles.tail, { backgroundColor: t.card, borderColor: t.border }]} />
+        {/* Points at Robi: on the left in French, on the right in Arabic. */}
+        <View
+          style={[
+            styles.tail,
+            { backgroundColor: t.card, borderColor: t.border, transform: [{ rotate: isRTL() ? "-45deg" : "45deg" }] },
+          ]}
+        />
         {title ? <Txt variant="bodyStrong">{title}</Txt> : null}
         {text !== null ? (
           // The full text is always laid out (the part not yet "written" is
@@ -420,7 +427,7 @@ export function RobotGuide({
               </Txt>
             </Txt>
             {waiting ? (
-              <View style={{ position: "absolute", left: 0, top: 0 }} pointerEvents="none">
+              <View style={{ position: "absolute", start: 0, top: 0 }} pointerEvents="none">
                 <TypingDots />
               </View>
             ) : null}
@@ -453,12 +460,12 @@ const styles = StyleSheet.create({
   },
   tail: {
     position: "absolute",
-    left: -6,
+    start: -6,
     top: 22,
     width: 12,
     height: 12,
-    transform: [{ rotate: "45deg" }],
-    borderLeftWidth: StyleSheet.hairlineWidth,
+    // Rotation is set while rendering (it depends on the language).
+    borderStartWidth: StyleSheet.hairlineWidth,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
 });

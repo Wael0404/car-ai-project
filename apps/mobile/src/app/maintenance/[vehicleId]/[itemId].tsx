@@ -8,6 +8,7 @@ import { PartOffers } from "@/components/PartOffers";
 import { RequireAuth } from "@/components/RequireAuth";
 import { RobotGuide } from "@/components/Robot";
 import { Button, Card, Pill, Screen, SectionTitle, Skeleton, Steps, Txt, type IconName } from "@/components/ui";
+import { t as tr } from "@/i18n";
 import { tnd } from "@/lib/format";
 import { radius, space, useTheme } from "@/lib/theme";
 import type { Garage, PartPrices } from "@/lib/types";
@@ -43,7 +44,7 @@ function Offers({ data, icon }: { data: PartPrices; icon: IconName }) {
   if (data.status === "FAILED") {
     return (
       <Card>
-        <Txt tone="muted">La recherche de prix n'a pas abouti. Réessayez un peu plus tard.</Txt>
+        <Txt tone="muted">{tr("parts.offers.failed")}</Txt>
       </Card>
     );
   }
@@ -51,7 +52,7 @@ function Offers({ data, icon }: { data: PartPrices; icon: IconName }) {
     <View style={{ gap: space.md }}>
       {data.offers.length === 0 ? (
         <Card>
-          <Txt tone="muted">Aucun prix en ligne trouvé pour cette pièce. Demandez un devis à un garage.</Txt>
+          <Txt tone="muted">{tr("parts.offers.none")}</Txt>
         </Card>
       ) : (
         <PartOffers data={data} icon={icon} />
@@ -64,11 +65,11 @@ function Offers({ data, icon }: { data: PartPrices; icon: IconName }) {
           </View>
           <View style={{ flex: 1, gap: 2 }}>
             <Txt variant="caption" tone="muted">
-              Main-d'œuvre au garage (estimation)
+              {tr("parts.labor.title")}
             </Txt>
             <Txt variant="heading">
               {data.labor.minTnd !== null && data.labor.maxTnd !== null
-                ? `${tnd(data.labor.minTnd)} à ${tnd(data.labor.maxTnd)}`
+                ? tr("parts.labor.range", { min: tnd(data.labor.minTnd), max: tnd(data.labor.maxTnd) })
                 : tnd((data.labor.minTnd ?? data.labor.maxTnd)!)}
             </Txt>
             {data.labor.note ? (
@@ -86,8 +87,7 @@ function Offers({ data, icon }: { data: PartPrices; icon: IconName }) {
         </Txt>
       ) : null}
       <Txt variant="micro" tone="muted">
-        Prix relevés en ligne le {new Date(data.updatedAt).toLocaleDateString("fr-FR")}. Confirmez le prix et la compatibilité
-        avec la boutique avant d'acheter.
+        {tr("parts.offers.disclaimer", { date: new Date(data.updatedAt).toLocaleDateString("fr-FR") })}
       </Txt>
     </View>
   );
@@ -106,7 +106,7 @@ function GarageRow({ g, first }: { g: Garage; first: boolean }) {
         <Txt variant="bodyStrong" style={{ flex: 1 }} numberOfLines={1}>
           {g.name}
         </Txt>
-        <Pill label={`${g.distanceKm} km`} />
+        <Pill label={tr("unit.km", { n: g.distanceKm })} />
       </View>
       {g.address ? (
         <Txt variant="caption" tone="muted">
@@ -116,7 +116,7 @@ function GarageRow({ g, first }: { g: Garage; first: boolean }) {
       <View style={{ flexDirection: "row", gap: space.sm }}>
         <View style={{ flex: 1 }}>
           <Button
-            label="Itinéraire"
+            label={tr("parts.garages.directions")}
             icon="navigate-outline"
             variant="secondary"
             size="md"
@@ -125,7 +125,7 @@ function GarageRow({ g, first }: { g: Garage; first: boolean }) {
         </View>
         {g.phone ? (
           <View style={{ flex: 1 }}>
-            <Button label="Appeler" icon="call-outline" variant="ghost" size="md" onPress={() => Linking.openURL(`tel:${g.phone}`)} />
+            <Button label={tr("parts.garages.call")} icon="call-outline" variant="ghost" size="md" onPress={() => Linking.openURL(`tel:${g.phone}`)} />
           </View>
         ) : null}
       </View>
@@ -155,17 +155,15 @@ function PriceSearchSteps({ car, since }: { car: string; since: string }) {
     <View style={{ gap: space.sm, marginTop: space.sm }}>
       <Steps
         steps={[
-          { label: `Je cherche les pièces pour votre ${car}`, state: at(0, 6) },
-          { label: "Je compare les boutiques tunisiennes", state: at(6, 16) },
-          { label: "Je garde les pièces faites pour votre voiture", state: at(16, 26) },
+          { label: tr("parts.search.step1", { car }), state: at(0, 6) },
+          { label: tr("parts.search.step2"), state: at(6, 16) },
+          { label: tr("parts.search.step3"), state: at(16, 26) },
           // Last step stays "active" until the results arrive.
-          { label: "Je récupère les photos et les références", state: s >= 26 ? "active" : "todo" },
+          { label: tr("parts.search.step4"), state: s >= 26 ? "active" : "todo" },
         ]}
       />
       <Txt variant="caption" tone="muted">
-        {s > 50
-          ? "C'est un peu plus long que prévu, je continue. Vous pouvez quitter cet écran."
-          : "Environ 30 secondes. Vous pouvez quitter cet écran, je continue."}
+        {s > 50 ? tr("parts.search.slow") : tr("parts.search.eta")}
       </Txt>
     </View>
   );
@@ -209,8 +207,8 @@ function ItemScreen({ vehicleId, itemId }: { vehicleId: string; itemId: string }
   if (!prices.data && prices.error) {
     return (
       <Screen>
-        <RobotGuide mood="alert" title="Connexion impossible" action={{ label: "Réessayer", onPress: () => void prices.refetch() }}>
-          Je n'arrive pas à charger les prix. Vérifiez votre connexion internet.
+        <RobotGuide mood="alert" title={tr("common.connectionTitle")} action={{ label: tr("common.retry"), onPress: () => void prices.refetch() }}>
+          {tr("parts.loadError")}
         </RobotGuide>
       </Screen>
     );
@@ -242,23 +240,22 @@ function ItemScreen({ vehicleId, itemId }: { vehicleId: string; itemId: string }
       </View>
 
       {prices.data.status === "PENDING" ? (
-        <RobotGuide mood="thinking" title="Je compare les prix pour vous">
+        <RobotGuide mood="thinking" title={tr("parts.search.title")}>
           <PriceSearchSteps car={car} since={prices.data.updatedAt} />
         </RobotGuide>
       ) : (
         <RobotGuide mood="happy" compact>
-          Voici les pièces à changer, avec leur photo et leur référence. Touchez une pièce pour l'agrandir, puis choisissez
-          un garage ci-dessous.
+          {tr("parts.intro")}
         </RobotGuide>
       )}
 
-      <SectionTitle>Pièces à changer</SectionTitle>
+      <SectionTitle>{tr("parts.section.parts")}</SectionTitle>
       <Offers data={prices.data} icon={CATEGORY_ICON[item.category] ?? "build-outline"} />
 
-      <SectionTitle>Où faire ce changement</SectionTitle>
-      <Button label="Voir les garages sur Google Maps" icon="map-outline" onPress={() => Linking.openURL(mapsSearchUrl(query))} />
+      <SectionTitle>{tr("parts.section.where")}</SectionTitle>
+      <Button label={tr("parts.garages.openMaps")} icon="map-outline" onPress={() => Linking.openURL(mapsSearchUrl(query))} />
       <Txt variant="caption" tone="muted">
-        Recherche « {query} » autour de vous, avec avis, horaires et téléphones.
+        {tr("parts.garages.mapsHint", { query })}
       </Txt>
 
       {location === "ask" && !coords ? (
@@ -266,44 +263,44 @@ function ItemScreen({ vehicleId, itemId }: { vehicleId: string; itemId: string }
           <View style={{ flexDirection: "row", gap: space.md, alignItems: "flex-start" }}>
             <Ionicons name="location-outline" size={22} color={t.primary} />
             <Txt style={{ flex: 1 }}>
-              Voulez-vous voir les garages les plus proches ici ? J'utilise votre position une seule fois, elle n'est pas enregistrée.
+              {tr("parts.location.ask")}
             </Txt>
           </View>
-          <Button label="Utiliser ma position" icon="locate-outline" variant="secondary" size="md" onPress={() => void askLocation()} />
+          <Button label={tr("parts.location.use")} icon="locate-outline" variant="secondary" size="md" onPress={() => void askLocation()} />
         </Card>
       ) : location === "denied" || location === "blocked" ? (
         <Card style={{ gap: space.md }}>
           <Txt tone="muted">
-            Sans votre position, je ne peux pas lister les garages proches. Google Maps (au-dessus) fonctionne quand même.
+            {tr("parts.location.denied")}
           </Txt>
           {location === "blocked" ? (
-            <Button label="Ouvrir les réglages" icon="settings-outline" variant="ghost" size="md" onPress={() => void Linking.openSettings()} />
+            <Button label={tr("parts.location.openSettings")} icon="settings-outline" variant="ghost" size="md" onPress={() => void Linking.openSettings()} />
           ) : (
-            <Button label="Réessayer" icon="refresh" variant="ghost" size="md" onPress={() => void askLocation()} />
+            <Button label={tr("common.retry")} icon="refresh" variant="ghost" size="md" onPress={() => void askLocation()} />
           )}
         </Card>
       ) : garages.error ? (
         <Card style={{ gap: space.md }}>
-          <Txt tone="muted">La carte des garages ne répond pas pour le moment.</Txt>
-          <Button label="Réessayer" icon="refresh" variant="ghost" size="md" onPress={() => void garages.refetch()} />
+          <Txt tone="muted">{tr("parts.garages.error")}</Txt>
+          <Button label={tr("common.retry")} icon="refresh" variant="ghost" size="md" onPress={() => void garages.refetch()} />
         </Card>
       ) : !coords || garages.isLoading ? (
         <Skeleton height={120} />
       ) : garages.data && garages.data.garages.length > 0 ? (
         <>
-          <SectionTitle>Près de vous</SectionTitle>
+          <SectionTitle>{tr("parts.garages.nearby")}</SectionTitle>
           <Card padded={false}>
             {garages.data.garages.slice(0, 8).map((g, i) => (
               <GarageRow key={g.id} g={g} first={i === 0} />
             ))}
           </Card>
           <Txt variant="micro" tone="muted">
-            Données OpenStreetMap. Pour plus de choix, utilisez Google Maps ci-dessus.
+            {tr("parts.garages.osmCredit")}
           </Txt>
         </>
       ) : (
         <Card>
-          <Txt tone="muted">Aucun garage référencé sur la carte libre près de vous. Utilisez Google Maps ci-dessus.</Txt>
+          <Txt tone="muted">{tr("parts.garages.none")}</Txt>
         </Card>
       )}
     </Screen>

@@ -2,6 +2,7 @@ import { View } from "react-native";
 import { DateField } from "@/components/DateField";
 import { SelectField } from "@/components/SelectField";
 import { Field } from "@/components/ui";
+import { t as tr, type TKey } from "@/i18n";
 import { space } from "@/lib/theme";
 import type { OwnerHints, Vehicle } from "@/lib/types";
 import { useCarCatalog } from "@/lib/vehicles";
@@ -13,6 +14,20 @@ const fold = (s: string | null | undefined) =>
     .toUpperCase()
     .trim();
 
+/** Stored fuel values (sent to the API, kept in French) and the label shown for each. */
+const FUELS = ["Essence", "Diesel", "Hybride", "Électrique", "GPL"];
+const FUEL_LABEL: Record<string, TKey> = {
+  ESSENCE: "parts.fuel.essence",
+  DIESEL: "parts.fuel.diesel",
+  HYBRIDE: "parts.fuel.hybrid",
+  ELECTRIQUE: "parts.fuel.electric",
+  GPL: "parts.fuel.lpg",
+};
+const fuelLabel = (v: string) => {
+  const key = FUEL_LABEL[fold(v)];
+  return key ? tr(key) : v;
+};
+
 /** Make / model / type / first registration, as on the registration card (carte grise). */
 export function OwnerHintsFields({ value, onChange }: { value: OwnerHints; onChange: (v: OwnerHints) => void }) {
   const catalog = useCarCatalog();
@@ -23,12 +38,12 @@ export function OwnerHintsFields({ value, onChange }: { value: OwnerHints; onCha
   return (
     <View style={{ gap: space.lg }}>
       <SelectField
-        label="Constructeur (D.1)"
+        label={tr("parts.owner.make")}
         icon="business-outline"
         value={value.make ?? ""}
         options={makes.map((m) => m.name)}
         loading={catalog.isLoading}
-        placeholder="Choisir la marque"
+        placeholder={tr("parts.owner.makePlaceholder")}
         onChange={(newMake) => {
           const list = makes.find((m) => fold(m.name) === fold(newMake))?.models ?? [];
           // Another make: the model chosen before no longer applies.
@@ -37,42 +52,43 @@ export function OwnerHintsFields({ value, onChange }: { value: OwnerHints; onCha
         }}
       />
       <SelectField
-        label="Type commercial (D.3)"
+        label={tr("parts.owner.model")}
         icon="car-outline"
         value={value.model ?? ""}
         options={models}
-        placeholder="Choisir le modèle"
+        placeholder={tr("parts.owner.modelPlaceholder")}
         disabled={!value.make}
-        disabledHint="Choisissez d'abord le constructeur."
-        helper={value.make && models.length === 0 ? "Écrivez le modèle tel qu'il figure sur la carte grise." : undefined}
+        disabledHint={tr("parts.owner.modelDisabledHint")}
+        helper={value.make && models.length === 0 ? tr("parts.owner.modelHelper") : undefined}
         onChange={(model) => onChange({ ...value, model })}
       />
       <Field
-        label="Type constructeur (D.2)"
+        label={tr("parts.owner.variant")}
         icon="barcode-outline"
-        helper="Le code juste sous le constructeur sur la carte grise, par ex. 312PXG110 P2F."
+        helper={tr("parts.owner.variantHelper")}
         value={value.variant ?? ""}
         onChangeText={(variant) => onChange({ ...value, variant })}
         placeholder="312PXG110 P2F"
         autoCapitalize="characters"
         autoCorrect={false}
         maxLength={80}
-        accessibilityHint="Code du type constructeur, sur la carte grise"
+        accessibilityHint={tr("parts.owner.variantA11yHint")}
       />
       <SelectField
-        label="Énergie (P.3)"
+        label={tr("parts.owner.fuel")}
         icon="water-outline"
         value={value.fuel ?? ""}
-        options={["Essence", "Diesel", "Hybride", "Électrique", "GPL"]}
-        placeholder="Essence ou diesel ?"
-        helper="Sur la carte grise : ES = essence, GO = diesel (gazole). Je n'affiche que les pièces de ce moteur."
+        options={FUELS}
+        optionLabel={fuelLabel}
+        placeholder={tr("parts.owner.fuelPlaceholder")}
+        helper={tr("parts.owner.fuelHelper")}
         onChange={(fuel) => onChange({ ...value, fuel })}
       />
       <DateField
-        label="1re mise en circulation (B)"
+        label={tr("parts.owner.firstReg")}
         value={value.firstRegistration}
         onChange={(firstRegistration) => onChange({ ...value, firstRegistration })}
-        helper="Case B de la carte grise. Sert aussi à calculer les entretiens au temps."
+        helper={tr("parts.owner.firstRegHelper")}
       />
     </View>
   );

@@ -5,7 +5,8 @@ import { BarChart, LineChart, RankBars } from "@/components/charts";
 import { CATEGORY_ICON, CATEGORY_LABEL } from "@/components/MaintenanceSection";
 import { RobotGuide } from "@/components/Robot";
 import { Card, SectionTitle, Skeleton, Txt, type IconName } from "@/components/ui";
-import { dateFr, dateLongFr, km, MONTHS_FR, tnd } from "@/lib/format";
+import { t as tr, tp, isRTL, type TKey } from "@/i18n";
+import { dateFr, dateLongFr, km, monthName, tnd } from "@/lib/format";
 import { font, radius, space, useTheme, PAINT_COLORS } from "@/lib/theme";
 import type { Report, VehicleEvent } from "@/lib/types";
 import { useHistory, useReport, useUndoMaintenance } from "@/lib/vehicles";
@@ -33,11 +34,11 @@ function dayLabel(day: string): string {
   const today = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
   const y = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
   const yesterday = `${y.getFullYear()}-${two(y.getMonth() + 1)}-${two(y.getDate())}`;
-  return day === today ? "Aujourd'hui" : day === yesterday ? "Hier" : dateLongFr(day);
+  return day === today ? tr("common.today") : day === yesterday ? tr("common.yesterday") : dateLongFr(day);
 }
 const monthLabel = (iso: string) => {
   const d = new Date(iso);
-  const s = `${MONTHS_FR[d.getMonth()]} ${d.getFullYear()}`;
+  const s = tr("history.monthYear", { month: monthName(d.getMonth()), year: d.getFullYear() });
   return s.charAt(0).toUpperCase() + s.slice(1);
 };
 const shortDay = (ms: number) => {
@@ -46,7 +47,25 @@ const shortDay = (ms: number) => {
 };
 const kmTick = (v: number) => (Math.abs(v) >= 10_000 ? `${Math.round(v / 1000)} k` : v.toLocaleString("fr-FR"));
 const dtTick = (v: number) => v.toLocaleString("fr-FR", { maximumFractionDigits: 0 });
-const colorName = (hex: unknown) => PAINT_COLORS.find((c) => c.hex === hex)?.name ?? "personnalisée";
+const PAINT_KEY: Record<string, TKey> = {
+  Blanc: "history.color.white",
+  Noir: "history.color.black",
+  Gris: "history.color.grey",
+  Argent: "history.color.silver",
+  Bleu: "history.color.blue",
+  Rouge: "history.color.red",
+  Vert: "history.color.green",
+  Beige: "history.color.beige",
+  Marron: "history.color.brown",
+  Jaune: "history.color.yellow",
+  Orange: "history.color.orange",
+};
+const colorName = (hex: unknown) => {
+  const c = PAINT_COLORS.find((p) => p.hex === hex);
+  if (!c) return tr("history.color.custom");
+  const key = PAINT_KEY[c.name];
+  return key ? tr(key) : c.name;
+};
 
 /* ------------------------------ En bref ------------------------------ */
 
@@ -55,7 +74,7 @@ function SummaryRow({ icon, label, value, first }: { icon: IconName; label: stri
   return (
     <View
       accessible
-      accessibilityLabel={`${label} : ${value}`}
+      accessibilityLabel={tr("history.labelValue", { label, value })}
       style={{ flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: space.md, borderTopWidth: first ? 0 : 0.5, borderTopColor: t.border }}
     >
       <Ionicons name={icon} size={20} color={t.primary} />
@@ -71,12 +90,14 @@ function SummaryRow({ icon, label, value, first }: { icon: IconName; label: stri
 function summaryRows(r: Report, mileageKm: number | null): Array<{ icon: IconName; label: string; value: string }> {
   const x = r.totals;
   const rows: Array<{ icon: IconName; label: string; value: string }> = [];
-  if (mileageKm !== null) rows.push({ icon: "speedometer-outline", label: "Compteur actuel", value: km(mileageKm) });
-  if (x.avgKmPerMonth !== null) rows.push({ icon: "trending-up-outline", label: "Vous roulez environ", value: `${km(x.avgKmPerMonth)} / mois` });
-  if (x.servicesDone > 0) rows.push({ icon: "checkmark-done-outline", label: "Entretiens enregistrés (vidanges comprises)", value: String(x.servicesDone) });
+  if (mileageKm !== null) rows.push({ icon: "speedometer-outline", label: tr("history.summary.currentKm"), value: km(mileageKm) });
+  if (x.avgKmPerMonth !== null) {
+    rows.push({ icon: "trending-up-outline", label: tr("history.summary.avgKm"), value: tr("unit.perMonth", { value: km(x.avgKmPerMonth) }) });
+  }
+  if (x.servicesDone > 0) rows.push({ icon: "checkmark-done-outline", label: tr("history.summary.servicesDone"), value: String(x.servicesDone) });
   const oldest = r.records.at(-1);
   if (x.spentTnd > 0 && oldest) {
-    rows.push({ icon: "wallet-outline", label: `Dépensé depuis le ${dateFr(localDay(oldest.date))}`, value: tnd(x.spentTnd) });
+    rows.push({ icon: "wallet-outline", label: tr("history.summary.spentSince", { date: dateFr(localDay(oldest.date)) }), value: tnd(x.spentTnd) });
   }
   return rows;
 }
@@ -103,24 +124,21 @@ function Services({ vehicleId, records }: { vehicleId: string; records: Report["
   if (records.length === 0) {
     return (
       <Card>
-        <Txt tone="muted">
-          Aucun entretien enregistré. Quand un entretien est fait, touchez « C'est fait » dans l'onglet Entretien : il
-          apparaîtra ici avec sa date et son kilométrage.
-        </Txt>
+        <Txt tone="muted">{tr("history.services.empty")}</Txt>
       </Card>
     );
   }
 
   function confirmDelete(id: string, name: string, date: string) {
-    Alert.alert("Supprimer cet entretien ?", `« ${name} » du ${dateFr(localDay(date))} ne sera plus compté comme fait.`, [
-      { text: "Garder", style: "cancel" },
+    Alert.alert(tr("history.services.deleteTitle"), tr("history.services.deleteMessage", { name, date: dateFr(localDay(date)) }), [
+      { text: tr("common.keep"), style: "cancel" },
       {
-        text: "Supprimer",
+        text: tr("common.delete"),
         style: "destructive",
         onPress: () =>
           undo.mutate(id, {
-            onSuccess: () => robi.say(`« ${name} » est retiré. J'ai remis à jour vos entretiens.`),
-            onError: (err) => Alert.alert("Suppression impossible", err.message),
+            onSuccess: () => robi.say(tr("history.services.deleted", { name })),
+            onError: (err) => Alert.alert(tr("history.deleteFailed"), err.message),
           }),
       },
     ]);
@@ -145,17 +163,17 @@ function Services({ vehicleId, records }: { vehicleId: string; records: Report["
             </Txt>
           </View>
           {g.rows.map((r, i) => {
-            const name = r.itemName ?? "Entretien";
-            const detail = [dateLongFr(localDay(r.date)), `à ${km(r.km)}`, r.costTnd !== null ? tnd(r.costTnd) : null].filter(Boolean).join(" · ");
+            const name = r.itemName ?? tr("history.service");
+            const detail = [dateLongFr(localDay(r.date)), tr("history.atKm", { km: km(r.km) }), r.costTnd !== null ? tnd(r.costTnd) : null].filter(Boolean).join(" · ");
             return (
               <View
                 key={r.id}
-                style={{ flexDirection: "row", alignItems: "center", gap: space.md, paddingLeft: space.lg, paddingVertical: space.sm, borderTopWidth: i === 0 ? 0 : 0.5, borderTopColor: t.border }}
+                style={{ flexDirection: "row", alignItems: "center", gap: space.md, paddingStart: space.lg, paddingVertical: space.sm, borderTopWidth: i === 0 ? 0 : 0.5, borderTopColor: t.border }}
               >
                 <View style={{ width: 36, height: 36, borderRadius: radius.sm, backgroundColor: t.successSoft, alignItems: "center", justifyContent: "center" }}>
                   <Ionicons name={CATEGORY_ICON[r.category ?? ""] ?? "checkmark-done-outline"} size={18} color={t.success} />
                 </View>
-                <View style={{ flex: 1, gap: 2 }} accessible accessibilityLabel={`${name}, ${detail}`}>
+                <View style={{ flex: 1, gap: 2 }} accessible accessibilityLabel={tr("history.services.rowA11y", { name, detail })}>
                   <Txt variant="bodyStrong">{name}</Txt>
                   <Txt variant="caption" tone="muted">
                     {detail}
@@ -163,7 +181,7 @@ function Services({ vehicleId, records }: { vehicleId: string; records: Report["
                 </View>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={`Supprimer : ${name}`}
+                  accessibilityLabel={tr("history.services.deleteA11y", { name })}
                   onPress={() => confirmDelete(r.id, name, r.date)}
                   style={{ minWidth: 48, minHeight: 48, alignItems: "center", justifyContent: "center" }}
                 >
@@ -177,7 +195,7 @@ function Services({ vehicleId, records }: { vehicleId: string; records: Report["
       {records.length > 8 ? (
         <Pressable accessibilityRole="button" onPress={() => setAll(!all)} style={{ padding: space.lg, alignItems: "center", borderTopWidth: 0.5, borderTopColor: t.border }}>
           <Txt variant="caption" tone="primary" style={{ fontFamily: font.semibold }}>
-            {all ? "Afficher moins" : `Voir les ${records.length} entretiens`}
+            {all ? tr("common.showLess") : tr("history.services.showAll", { count: records.length })}
           </Txt>
         </Pressable>
       ) : null}
@@ -214,7 +232,7 @@ function ListToggle({ list, onToggle }: { list: boolean; onToggle: () => void })
   return (
     <Pressable accessibilityRole="button" hitSlop={10} onPress={onToggle} style={{ minHeight: 32, justifyContent: "center" }}>
       <Txt variant="caption" tone="primary" style={{ fontFamily: font.semibold }}>
-        {list ? "Voir le graphique" : "Voir en liste"}
+        {list ? tr("history.chart.showChart") : tr("history.chart.showList")}
       </Txt>
     </Pressable>
   );
@@ -224,8 +242,10 @@ function Spending({ r }: { r: Report }) {
   const [list, setList] = useState(false);
   const bars = r.spendByMonth.map((m) => {
     const [y, mo] = m.month.split("-").map(Number);
-    const name = MONTHS_FR[(mo ?? 1) - 1]!;
-    return { key: m.month, label: name.charAt(0).toUpperCase(), longLabel: `${name} ${y}`, value: m.totalTnd };
+    const name = monthName((mo ?? 1) - 1);
+    // Arabic month names often share their first letter: the month number reads better.
+    const label = isRTL() ? String(mo ?? 1) : name.charAt(0).toUpperCase();
+    return { key: m.month, label, longLabel: tr("history.monthYear", { month: name, year: y }), value: m.totalTnd };
   });
   const yearTotal = r.spendByMonth.reduce((s, m) => s + m.totalTnd, 0);
   return (
@@ -233,10 +253,10 @@ function Spending({ r }: { r: Report }) {
       <View style={{ flexDirection: "row", alignItems: "flex-start", gap: space.md }}>
         <View style={{ flex: 1, gap: 2 }}>
           <Txt variant="bodyStrong" accessibilityRole="header">
-            {tnd(yearTotal)} sur les 12 derniers mois
+            {tr("history.spending.total", { amount: tnd(yearTotal) })}
           </Txt>
           <Txt variant="caption" tone="muted">
-            Selon les prix indiqués. Touchez un mois pour voir le montant.
+            {tr("history.spending.hint")}
           </Txt>
         </View>
         <ListToggle list={list} onToggle={() => setList(!list)} />
@@ -244,18 +264,18 @@ function Spending({ r }: { r: Report }) {
       {list ? (
         <DataList rows={[...bars].reverse().filter((b) => b.value > 0).map((b) => ({ key: b.key, label: b.longLabel, value: tnd(b.value) }))} />
       ) : (
-        <BarChart bars={bars} formatValue={tnd} formatTick={dtTick} accessibilityLabel={`Dépenses par mois sur 12 mois, total ${tnd(yearTotal)}`} />
+        <BarChart bars={bars} formatValue={tnd} formatTick={dtTick} accessibilityLabel={tr("history.spending.chartA11y", { total: tnd(yearTotal) })} />
       )}
       {r.spendByCategory.some((c) => c.totalTnd > 0) ? (
         <View style={{ gap: space.md, marginTop: space.sm }}>
           <Txt variant="label" tone="muted">
-            Par type d'entretien
+            {tr("history.spending.byCategory")}
           </Txt>
           <RankBars
             formatValue={tnd}
             rows={r.spendByCategory
               .filter((c) => c.totalTnd > 0)
-              .map((c) => ({ key: c.category, label: CATEGORY_LABEL[c.category] ?? c.category, value: c.totalTnd, sub: `${c.count} fois` }))}
+              .map((c) => ({ key: c.category, label: CATEGORY_LABEL[c.category] ?? c.category, value: c.totalTnd, sub: tp("history.spending.times", c.count) }))}
           />
         </View>
       ) : null}
@@ -271,10 +291,10 @@ function Mileage({ r }: { r: Report }) {
       <View style={{ flexDirection: "row", alignItems: "flex-start", gap: space.md }}>
         <View style={{ flex: 1, gap: 2 }}>
           <Txt variant="bodyStrong" accessibilityRole="header">
-            Évolution du compteur
+            {tr("history.mileage.title")}
           </Txt>
           <Txt variant="caption" tone="muted">
-            Chaque relevé que vous avez indiqué. Touchez un point pour voir la valeur.
+            {tr("history.mileage.hint")}
           </Txt>
         </View>
         <ListToggle list={list} onToggle={() => setList(!list)} />
@@ -287,7 +307,7 @@ function Mileage({ r }: { r: Report }) {
           formatY={km}
           formatTick={kmTick}
           formatX={shortDay}
-          accessibilityLabel={`Compteur : de ${km(pts[0]!.y)} à ${km(pts.at(-1)!.y)}`}
+          accessibilityLabel={tr("history.mileage.chartA11y", { from: km(pts[0]!.y), to: km(pts.at(-1)!.y) })}
         />
       )}
     </Card>
@@ -303,32 +323,44 @@ function describe(e: VehicleEvent): { icon: IconName; title: string; detail?: st
   const s = (v: unknown) => (typeof v === "string" && v ? v : null);
   switch (e.type) {
     case "vehicle_added":
-      return { icon: "add-circle-outline", title: "Voiture ajoutée à votre compte", detail: s(d.vin) ? `VIN ${d.vin}` : undefined };
+      return { icon: "add-circle-outline", title: tr("history.log.vehicleAdded"), detail: s(d.vin) ? tr("history.log.vin", { vin: s(d.vin) }) : undefined };
     case "analysis_ready":
-      return { icon: "sparkles-outline", title: "Robi a identifié votre voiture", detail: [s(d.make), s(d.model)].filter(Boolean).join(" ") || undefined };
+      return { icon: "sparkles-outline", title: tr("history.log.analysisReady"), detail: [s(d.make), s(d.model)].filter(Boolean).join(" ") || undefined };
     case "mileage_updated": {
       const from = n(d.fromKm);
       const to = n(d.toKm);
-      return { icon: "speedometer-outline", title: "Compteur mis à jour", detail: to === null ? undefined : from === null ? km(to) : `${km(to)} (avant : ${km(from)})` };
+      return {
+        icon: "speedometer-outline",
+        title: tr("history.log.mileageUpdated"),
+        detail: to === null ? undefined : from === null ? km(to) : tr("history.log.mileageDetail", { to: km(to), from: km(from) }),
+      };
     }
     case "maintenance_done": {
-      const parts = [n(d.km) !== null ? `à ${km(n(d.km)!)}` : null, n(d.costTnd) !== null ? tnd(n(d.costTnd)!) : null, s(d.date) ? `fait le ${dateFr(s(d.date)!)}` : null];
+      const parts = [
+        n(d.km) !== null ? tr("history.atKm", { km: km(n(d.km)!) }) : null,
+        n(d.costTnd) !== null ? tnd(n(d.costTnd)!) : null,
+        s(d.date) ? tr("history.log.doneOn", { date: dateFr(s(d.date)!) }) : null,
+      ];
       return {
         icon: CATEGORY_ICON[String(d.category)] ?? "checkmark-done-outline",
-        title: `${s(d.itemName) ?? "Entretien"} : fait`,
+        title: tr("history.log.done", { name: s(d.itemName) ?? tr("history.service") }),
         detail: parts.filter(Boolean).join(" · ") || undefined,
       };
     }
     case "maintenance_undone":
-      return { icon: "trash-outline", title: "Entretien supprimé", detail: s(d.itemName) ?? undefined };
+      return { icon: "trash-outline", title: tr("history.log.undone"), detail: s(d.itemName) ?? undefined };
     case "color_changed":
-      return { icon: "color-palette-outline", title: "Couleur changée", detail: `${colorName(d.from)} → ${colorName(d.to)}` };
+      return {
+        icon: "color-palette-outline",
+        title: tr("history.log.colorChanged"),
+        detail: tr("history.log.colorDetail", { from: colorName(d.from), to: colorName(d.to) }),
+      };
     case "nickname_changed":
-      return { icon: "pricetag-outline", title: "Surnom changé", detail: s(d.to) ?? undefined };
+      return { icon: "pricetag-outline", title: tr("history.log.nicknameChanged"), detail: s(d.to) ?? undefined };
     case "info_corrected":
-      return { icon: "document-text-outline", title: "Infos de la carte grise corrigées", detail: "Robi a relancé l'analyse" };
+      return { icon: "document-text-outline", title: tr("history.log.infoCorrected"), detail: tr("history.log.infoCorrectedDetail") };
     default:
-      return { icon: "ellipse-outline", title: "Modification" };
+      return { icon: "ellipse-outline", title: tr("history.log.other") };
   }
 }
 
@@ -352,9 +384,9 @@ function ChangeLog({ events }: { events: VehicleEvent[] }) {
       >
         <Ionicons name="list-outline" size={20} color={t.muted} />
         <View style={{ flex: 1 }}>
-          <Txt variant="bodyStrong">Journal des modifications</Txt>
+          <Txt variant="bodyStrong">{tr("history.log.title")}</Txt>
           <Txt variant="caption" tone="muted">
-            Tout ce qui a changé sur la voiture, jour par jour ({events.length})
+            {tr("history.log.subtitle", { count: events.length })}
           </Txt>
         </View>
         <Ionicons name={open ? "chevron-up" : "chevron-down"} size={20} color={t.muted} />
@@ -373,7 +405,7 @@ function ChangeLog({ events }: { events: VehicleEvent[] }) {
                   <View
                     key={e.id}
                     accessible
-                    accessibilityLabel={`${title}. ${detail ?? ""}. ${timeFr(e.date)}`}
+                    accessibilityLabel={tr("history.log.rowA11y", { title, detail: detail ?? "", time: timeFr(e.date) })}
                     style={{ flexDirection: "row", gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.md, borderTopWidth: i === 0 ? 0 : 0.5, borderTopColor: t.border }}
                   >
                     <Ionicons name={icon} size={18} color={t.text} style={{ marginTop: 2 }} />
@@ -407,8 +439,7 @@ export function HistorySection({ vehicleId, mileageKm }: { vehicleId: string; mi
   return (
     <View style={{ gap: space.lg }}>
       <RobotGuide mood="happy" compact>
-        Ici, tout ce qui a été fait sur votre voiture : entretiens, dépenses et kilométrage. Le suivi des vidanges est dans
-        l'onglet Carnet de vidange.
+        {tr("history.intro")}
       </RobotGuide>
 
       {report.isLoading || history.isLoading ? (
@@ -419,39 +450,39 @@ export function HistorySection({ vehicleId, mileageKm }: { vehicleId: string; mi
       ) : !report.data || !history.data ? (
         <RobotGuide
           mood="alert"
-          title="Connexion impossible"
+          title={tr("common.connectionTitle")}
           action={{
-            label: "Réessayer",
+            label: tr("common.retry"),
             onPress: () => {
               void report.refetch();
               void history.refetch();
             },
           }}
         >
-          Je n'arrive pas à charger l'historique. Vérifiez votre connexion internet.
+          {tr("history.loadError")}
         </RobotGuide>
       ) : (
         <>
           {summaryRows(report.data, mileageKm).length > 0 ? (
             <>
-              <SectionTitle>En bref</SectionTitle>
+              <SectionTitle>{tr("history.sections.summary")}</SectionTitle>
               <Summary rows={summaryRows(report.data, mileageKm)} />
             </>
           ) : null}
 
-          <SectionTitle>Tous les entretiens</SectionTitle>
+          <SectionTitle>{tr("history.sections.services")}</SectionTitle>
           <Services vehicleId={vehicleId} records={report.data.records} />
 
           {report.data.spendByMonth.some((m) => m.totalTnd > 0) ? (
             <>
-              <SectionTitle>Dépenses</SectionTitle>
+              <SectionTitle>{tr("history.sections.spending")}</SectionTitle>
               <Spending r={report.data} />
             </>
           ) : null}
 
           {report.data.mileage.length >= 2 ? (
             <>
-              <SectionTitle>Kilométrage</SectionTitle>
+              <SectionTitle>{tr("history.sections.mileage")}</SectionTitle>
               <Mileage r={report.data} />
             </>
           ) : null}
@@ -459,7 +490,7 @@ export function HistorySection({ vehicleId, mileageKm }: { vehicleId: string; mi
           {history.data.events.length > 0 ? <ChangeLog events={history.data.events} /> : null}
 
           <Txt variant="micro" tone="muted">
-            Chaque changement est enregistré dans votre compte, en sécurité.
+            {tr("history.savedSafely")}
           </Txt>
         </>
       )}

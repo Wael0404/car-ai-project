@@ -29,8 +29,6 @@ export const dateFr = (iso: string) => {
 /** Month name (0 = January) in the current language ("janvier" / "جانفي"). */
 export const monthName = (i: number) => t(`months.${i}` as TKey);
 
-/** @deprecated use monthName(i): kept for older code, always French. */
-export const MONTHS_FR = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
 
 /** "2026-01-31" (or an ISO date-time) -> "31 janvier 2026" / "31 جانفي 2026". */
 export const dateLongFr = (iso: string) => {

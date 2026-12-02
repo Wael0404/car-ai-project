@@ -9,15 +9,21 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from "react-native";
+import { t as tr, type TKey } from "@/i18n";
 import { useTheme } from "@/lib/theme";
 import type { GalleryPhoto } from "@/lib/types";
 
-const ANGLE_LABEL: Record<string, string> = {
-  front_three_quarter: "Avant",
-  side: "Profil",
-  rear_three_quarter: "Arrière",
-  front: "Face avant",
-  rear: "Face arrière",
+const ANGLE_LABEL: Record<string, TKey> = {
+  front_three_quarter: "ui.photos.angle.frontThreeQuarter",
+  side: "ui.photos.angle.side",
+  rear_three_quarter: "ui.photos.angle.rearThreeQuarter",
+  front: "ui.photos.angle.front",
+  rear: "ui.photos.angle.rear",
+};
+
+const angleLabel = (angle: string): string | null => {
+  const key = ANGLE_LABEL[angle];
+  return key ? tr(key) : null;
 };
 
 /**
@@ -46,21 +52,24 @@ export function PhotoGallery({ photos, height }: { photos: GalleryPhoto[]; heigh
             pagingEnabled
             showsHorizontalScrollIndicator={false}
             onMomentumScrollEnd={onScroll}
-            accessibilityLabel="Photos de votre voiture"
+            accessibilityLabel={tr("ui.photos.a11y")}
           >
-            {photos.map((p) => (
-              <Image
-                key={p.url}
-                source={{ uri: p.url }}
-                style={{ width, height }}
-                resizeMode="contain"
-                accessibilityLabel={`Photo ${ANGLE_LABEL[p.angle] ?? ""}`}
-              />
-            ))}
+            {photos.map((p) => {
+              const angle = angleLabel(p.angle);
+              return (
+                <Image
+                  key={p.url}
+                  source={{ uri: p.url }}
+                  style={{ width, height }}
+                  resizeMode="contain"
+                  accessibilityLabel={angle ? tr("ui.photos.photoAngle", { angle }) : tr("ui.photos.photo")}
+                />
+              );
+            })}
           </ScrollView>
         )}
         <View style={styles.badge}>
-          <Text style={styles.badgeText}>{ANGLE_LABEL[current.angle] ?? "Photo"}</Text>
+          <Text style={styles.badgeText}>{angleLabel(current.angle) ?? tr("ui.photos.photo")}</Text>
         </View>
       </View>
 
@@ -73,8 +82,9 @@ export function PhotoGallery({ photos, height }: { photos: GalleryPhoto[]; heigh
       )}
 
       <Text style={{ color: t.muted, fontSize: 11 }} onPress={() => Linking.openURL(current.pageUrl)}>
-        Photo réelle de votre version : {current.author}
-        {current.license ? ` (${current.license})` : ""}, Wikimedia Commons
+        {current.license
+          ? tr("ui.photos.creditLicense", { author: current.author, license: current.license })
+          : tr("ui.photos.credit", { author: current.author })}
       </Text>
     </View>
   );
@@ -84,7 +94,7 @@ const styles = StyleSheet.create({
   frame: { width: "100%", borderRadius: 16, overflow: "hidden" },
   badge: {
     position: "absolute",
-    left: 12,
+    start: 12,
     top: 12,
     backgroundColor: "rgba(0,0,0,0.55)",
     borderRadius: 999,

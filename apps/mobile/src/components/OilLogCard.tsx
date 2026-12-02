@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Alert, Pressable, View } from "react-native";
 import { DoneSheet } from "@/components/DoneSheet";
 import { Button, Card, Skeleton, Txt } from "@/components/ui";
+import { t as tr, tp } from "@/i18n";
 import { dateFr, dateLongFr, everyMonthsFr, km, monthsFr, tnd } from "@/lib/format";
 import { font, radius, space, useTheme } from "@/lib/theme";
 import type { OilLog } from "@/lib/types";
@@ -13,8 +14,13 @@ type Next = NonNullable<OilLog["next"]>;
 type Item = NonNullable<OilLog["item"]>;
 type Entry = OilLog["entries"][number];
 
-const inDays = (days: number) =>
-  days === 1 ? "demain" : days < 45 ? `dans ${days} jours` : `dans ${monthsFr(Math.round(days / 30.44))}`;
+/** "Prochaine vidange demain / dans 12 jours / dans 3 mois". */
+const nextInDays = (days: number) =>
+  days === 1
+    ? tr("history.oil.nextTomorrow")
+    : days < 45
+      ? tp("history.oil.nextInDays", days)
+      : tr("history.oil.nextInMonths", { duration: monthsFr(Math.round(days / 30.44)) });
 
 /**
  * The one sentence the owner needs: when is the next oil change. Whichever
@@ -25,27 +31,30 @@ function nextText(n: Next, item: Item): { title: string; detail: string | null }
   const dueKm = n.nextDueKm !== null ? km(n.nextDueKm) : null;
   const dueDate = n.nextDueDate ? dateFr(n.nextDueDate) : null;
 
-  if (n.kmLeft !== null && n.kmLeft < 0) return { title: `Vidange en retard de ${km(Math.abs(n.kmLeft))}`, detail: "À faire dès que possible." };
-  if (n.kmLeft === 0) return { title: "Vidange à faire maintenant", detail: `Vous êtes arrivé à ${dueKm}, le kilométrage prévu pour la vidange.` };
+  if (n.kmLeft !== null && n.kmLeft < 0) return { title: tr("history.oil.lateKm", { km: km(Math.abs(n.kmLeft)) }), detail: tr("history.oil.asap") };
+  if (n.kmLeft === 0) return { title: tr("history.oil.dueNow"), detail: tr("history.oil.reachedKm", { km: dueKm }) };
   if (n.daysLeft !== null && n.daysLeft < 0 && dueDate) {
-    return { title: `Vidange en retard depuis le ${dueDate}`, detail: "L'huile vieillit même quand la voiture roule peu. À faire dès que possible." };
+    return { title: tr("history.oil.lateSince", { date: dueDate }), detail: tr("history.oil.lateSinceDetail") };
   }
-  if (n.daysLeft === 0) return { title: "Vidange à faire aujourd'hui", detail: dueKm ? `Ou à ${dueKm}, selon ce qui arrive en premier.` : null };
-  if (n.status === "overdue") return { title: "Vidange à faire maintenant", detail: null };
+  if (n.daysLeft === 0) return { title: tr("history.oil.dueToday"), detail: dueKm ? tr("history.oil.orAtKm", { km: dueKm }) : null };
+  if (n.status === "overdue") return { title: tr("history.oil.dueNow"), detail: null };
 
   // Share of the interval left on each side: the smaller one comes first.
   const kmShare = n.kmLeft !== null && item.intervalKm ? n.kmLeft / item.intervalKm : Infinity;
   const timeShare = n.daysLeft !== null && item.intervalMonths ? n.daysLeft / (item.intervalMonths * 30.44) : Infinity;
   if (n.daysLeft !== null && dueDate && timeShare < kmShare) {
     return {
-      title: `Prochaine vidange ${inDays(n.daysLeft)}`,
-      detail: `Avant le ${dueDate}${dueKm ? `, ou à ${dueKm} si vous roulez beaucoup d'ici là` : ""}.`,
+      title: nextInDays(n.daysLeft),
+      detail: dueKm ? tr("history.oil.beforeDateOrKm", { date: dueDate, km: dueKm }) : tr("history.oil.beforeDate", { date: dueDate }),
     };
   }
   if (n.kmLeft !== null && dueKm) {
-    return { title: `Prochaine vidange dans ${km(n.kmLeft)}`, detail: `À ${dueKm}${dueDate ? `, ou au plus tard le ${dueDate}` : ""}.` };
+    return {
+      title: tr("history.oil.nextInKm", { km: km(n.kmLeft) }),
+      detail: dueDate ? tr("history.oil.atKmOrDate", { km: dueKm, date: dueDate }) : tr("history.oil.atKm", { km: dueKm }),
+    };
   }
-  return { title: "Prochaine vidange selon contrôle", detail: null };
+  return { title: tr("history.oil.nextByCheck"), detail: null };
 }
 
 /** "8 000 km parcourus sur 10 000 km depuis la dernière vidange" (or the time, whichever is further). */
@@ -56,13 +65,13 @@ function usedText(n: Next, item: Item, last: Entry, mileageKm: number): string {
   const byTime = item.intervalMonths ? monthsDone / item.intervalMonths : -1;
   if (byKm >= byTime && item.intervalKm) {
     return kmDone > item.intervalKm
-      ? `Intervalle dépassé de ${km(kmDone - item.intervalKm)}`
-      : `${km(kmDone)} parcourus sur ${km(item.intervalKm)} depuis la dernière vidange`;
+      ? tr("history.oil.intervalOver", { amount: km(kmDone - item.intervalKm) })
+      : tr("history.oil.kmUsed", { done: km(kmDone), total: km(item.intervalKm) });
   }
   if (item.intervalMonths) {
     return monthsDone > item.intervalMonths
-      ? `Intervalle dépassé de ${monthsFr(monthsDone - item.intervalMonths)}`
-      : `${monthsFr(monthsDone)} sur ${monthsFr(item.intervalMonths)} depuis la dernière vidange`;
+      ? tr("history.oil.intervalOver", { amount: monthsFr(monthsDone - item.intervalMonths) })
+      : tr("history.oil.timeUsed", { done: monthsFr(monthsDone), total: monthsFr(item.intervalMonths) });
   }
   return "";
 }
@@ -98,8 +107,8 @@ export function OilLogCard({ vehicleId, mileageKm }: { vehicleId: string; mileag
   if (!log.data) {
     return (
       <Card>
-        <Txt tone="muted">Le carnet de vidange n'a pas pu être chargé. Vérifiez votre connexion.</Txt>
-        <Button label="Réessayer" icon="refresh" variant="ghost" size="md" onPress={() => void log.refetch()} />
+        <Txt tone="muted">{tr("history.oil.loadError")}</Txt>
+        <Button label={tr("common.retry")} icon="refresh" variant="ghost" size="md" onPress={() => void log.refetch()} />
       </Card>
     );
   }
@@ -109,9 +118,7 @@ export function OilLogCard({ vehicleId, mileageKm }: { vehicleId: string; mileag
       <Card>
         <Header />
         <Txt tone="muted">
-          {d.status === "PENDING"
-            ? "Le carnet sera prêt dès que le plan d'entretien de votre voiture sera établi."
-            : "Pas de programme de vidange connu pour cette voiture."}
+          {d.status === "PENDING" ? tr("history.oil.pending") : tr("history.oil.noProgram")}
         </Txt>
       </Card>
     );
@@ -124,20 +131,22 @@ export function OilLogCard({ vehicleId, mileageKm }: { vehicleId: string; mileag
   const soft = !n || n.estimated ? t.surface2 : n.status === "overdue" ? t.dangerSoft : n.status === "soon" ? t.warningSoft : t.successSoft;
   const text = n && !n.estimated ? nextText(n, item) : null;
   const last = d.entries.reduce<Entry | undefined>((best, e) => (!best || e.km > best.km ? e : best), undefined);
-  const interval = [item.intervalKm && `tous les ${km(item.intervalKm)}`, item.intervalMonths && everyMonthsFr(item.intervalMonths)]
-    .filter(Boolean)
-    .join(" ou ");
+  const intervalParts = [item.intervalKm && tr("every.km", { km: km(item.intervalKm) }), item.intervalMonths && everyMonthsFr(item.intervalMonths)].filter(
+    (p): p is string => Boolean(p),
+  );
+  const interval =
+    intervalParts.length === 2 ? tr("history.oil.intervalOr", { a: intervalParts[0], b: intervalParts[1] }) : (intervalParts[0] ?? "");
 
   function confirmDelete(recordId: string, date: string) {
-    Alert.alert("Supprimer cette vidange ?", `La vidange du ${dateFr(date)} sera retirée du carnet.`, [
-      { text: "Garder", style: "cancel" },
+    Alert.alert(tr("history.oil.deleteTitle"), tr("history.oil.deleteMessage", { date: dateFr(date) }), [
+      { text: tr("common.keep"), style: "cancel" },
       {
-        text: "Supprimer",
+        text: tr("common.delete"),
         style: "destructive",
         onPress: () =>
           undo.mutate(recordId, {
-            onSuccess: () => robi.say("Vidange retirée du carnet. J'ai recalculé la prochaine."),
-            onError: (err) => Alert.alert("Suppression impossible", err.message),
+            onSuccess: () => robi.say(tr("history.oil.deleted")),
+            onError: (err) => Alert.alert(tr("history.deleteFailed"), err.message),
           }),
       },
     ]);
@@ -163,37 +172,39 @@ export function OilLogCard({ vehicleId, mileageKm }: { vehicleId: string; mileag
       ) : n?.estimated ? (
         <View style={{ backgroundColor: soft, borderRadius: radius.md, padding: space.lg, gap: space.md }}>
           <View style={{ gap: 2 }}>
-            <Txt variant="heading">Dernière vidange inconnue</Txt>
+            <Txt variant="heading">{tr("history.oil.unknownTitle")}</Txt>
             <Txt variant="caption">
               {n.nextDueKm !== null
-                ? `Si les vidanges ont été faites à temps, la prochaine serait vers ${km(n.nextDueKm)}${n.nextDueDate ? ` ou le ${dateFr(n.nextDueDate)}` : ""}.`
-                : "Ajoutez la dernière vidange pour savoir quand faire la prochaine."}
+                ? n.nextDueDate
+                  ? tr("history.oil.estimateKmDate", { km: km(n.nextDueKm), date: dateFr(n.nextDueDate) })
+                  : tr("history.oil.estimateKm", { km: km(n.nextDueKm) })
+                : tr("history.oil.addLastHint")}
             </Txt>
           </View>
-          <Button label="Ajouter ma dernière vidange" icon="add-circle-outline" variant="secondary" onPress={() => setAdding("other")} />
+          <Button label={tr("history.oil.addLast")} icon="add-circle-outline" variant="secondary" onPress={() => setAdding("other")} />
           <Txt variant="caption" tone="muted">
-            Regardez votre carnet d'entretien ou votre dernière facture.
+            {tr("history.oil.lookInvoice")}
           </Txt>
         </View>
       ) : mileageKm === null ? (
-        <Txt tone="muted">Indiquez le kilométrage de la voiture (onglet Entretien) pour savoir quand faire la prochaine vidange.</Txt>
+        <Txt tone="muted">{tr("history.oil.needKm")}</Txt>
       ) : null}
 
       {interval ? (
         <Txt variant="caption" tone="muted">
-          Recommandé pour votre moteur : une vidange {interval}, selon ce qui arrive en premier.
+          {tr("history.oil.recommended", { interval })}
         </Txt>
       ) : null}
 
       {/* Every oil change, newest first */}
       {d.entries.length === 0 ? (
         n?.estimated ? null : (
-          <Button label="Ajouter ma dernière vidange" icon="add-circle-outline" variant="secondary" onPress={() => setAdding("other")} />
+          <Button label={tr("history.oil.addLast")} icon="add-circle-outline" variant="secondary" onPress={() => setAdding("other")} />
         )
       ) : (
         <View style={{ gap: space.sm }}>
           <Txt variant="label" tone="muted">
-            {d.entries.length === 1 ? "Vidange enregistrée" : `Vidanges enregistrées (${d.entries.length})`}
+            {tp("history.oil.entries", d.entries.length)}
           </Txt>
           {d.entries.map((e, i) => (
             <View
@@ -207,7 +218,11 @@ export function OilLogCard({ vehicleId, mileageKm }: { vehicleId: string; mileag
               <View
                 style={{ flex: 1, gap: 2 }}
                 accessible
-                accessibilityLabel={`Vidange du ${dateLongFr(e.date)}, à ${km(e.km)}${e.costTnd !== null ? `, ${tnd(e.costTnd)}` : ""}`}
+                accessibilityLabel={
+                  e.costTnd !== null
+                    ? tr("history.oil.entryA11yCost", { date: dateLongFr(e.date), km: km(e.km), cost: tnd(e.costTnd) })
+                    : tr("history.oil.entryA11y", { date: dateLongFr(e.date), km: km(e.km) })
+                }
               >
                 <View style={{ flexDirection: "row", justifyContent: "space-between", gap: space.sm }}>
                   <Txt variant="bodyStrong">{dateLongFr(e.date)}</Txt>
@@ -218,14 +233,15 @@ export function OilLogCard({ vehicleId, mileageKm }: { vehicleId: string; mileag
                   ) : null}
                 </View>
                 <Txt variant="caption">
-                  À {km(e.km)}
-                  {e.kmSincePrevious !== null
-                    ? ` · ${km(e.kmSincePrevious)} après la précédente${e.monthsSincePrevious !== null ? ` (${monthsFr(e.monthsSincePrevious)})` : ""}`
-                    : ""}
+                  {e.kmSincePrevious === null
+                    ? tr("history.oil.entryAt", { km: km(e.km) })
+                    : e.monthsSincePrevious !== null
+                      ? tr("history.oil.entryAtSinceMonths", { km: km(e.km), since: km(e.kmSincePrevious), months: monthsFr(e.monthsSincePrevious) })
+                      : tr("history.oil.entryAtSince", { km: km(e.km), since: km(e.kmSincePrevious) })}
                 </Txt>
                 {e.alsoDone.length > 0 ? (
                   <Txt variant="caption" tone="muted">
-                    Fait en même temps : {e.alsoDone.join(", ")}
+                    {tr("history.oil.alsoDone", { items: e.alsoDone.join(", ") })}
                   </Txt>
                 ) : null}
                 {e.note ? (
@@ -236,7 +252,7 @@ export function OilLogCard({ vehicleId, mileageKm }: { vehicleId: string; mileag
               </View>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={`Supprimer la vidange du ${dateLongFr(e.date)}`}
+                accessibilityLabel={tr("history.oil.deleteA11y", { date: dateLongFr(e.date) })}
                 hitSlop={10}
                 onPress={() => confirmDelete(e.recordId, e.date)}
                 style={{ minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" }}
@@ -252,11 +268,11 @@ export function OilLogCard({ vehicleId, mileageKm }: { vehicleId: string; mileag
         <DoneSheet
           vehicleId={vehicleId}
           itemId={item.id}
-          itemName="Ajouter une vidange"
-          intro="Indiquez la date et le kilométrage de la vidange, comme sur votre carnet ou votre facture."
+          itemName={tr("history.oil.add")}
+          intro={tr("history.oil.sheetIntro")}
           currentKm={mileageKm}
           initialWhen={adding}
-          successText="Vidange enregistrée dans le carnet. J'ai recalculé la prochaine."
+          successText={tr("history.oil.saved")}
           onClose={() => setAdding(null)}
         />
       ) : null}
@@ -272,12 +288,12 @@ function Header({ onAdd }: { onAdd?: () => void }) {
         <Ionicons name="water-outline" size={22} color={t.primary} />
       </View>
       <Txt variant="heading" accessibilityRole="header" style={{ flex: 1 }}>
-        Carnet de vidange
+        {tr("history.oil.title")}
       </Txt>
       {onAdd ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Ajouter une vidange"
+          accessibilityLabel={tr("history.oil.add")}
           onPress={onAdd}
           hitSlop={8}
           style={({ pressed }) => ({
@@ -292,7 +308,7 @@ function Header({ onAdd }: { onAdd?: () => void }) {
         >
           <Ionicons name="add" size={20} color={t.primary} />
           <Txt tone="primary" style={{ fontFamily: font.semibold }}>
-            Ajouter
+            {tr("history.oil.addShort")}
           </Txt>
         </Pressable>
       ) : null}

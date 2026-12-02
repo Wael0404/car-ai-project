@@ -119,5 +119,5 @@ export function SketchfabViewer({
 const styles = StyleSheet.create({
   container: { width: "100%", borderRadius: 16, overflow: "hidden" },
   webview: { flex: 1, backgroundColor: "transparent" },
-  spinner: { position: "absolute", right: 12, bottom: 12 },
+  spinner: { position: "absolute", end: 12, bottom: 12 },
 });

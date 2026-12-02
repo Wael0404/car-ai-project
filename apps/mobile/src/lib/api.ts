@@ -1,4 +1,5 @@
 import * as SecureStore from "expo-secure-store";
+import { t as tr } from "@/i18n";
 import type { CatalogMake, Garage, Maintenance, OilLog, OwnerHints, PartPrices, Report, Tokens, Vehicle, VehicleEvent } from "./types";
 
 /** A service marked done: km and day it was done (default: now), price, note. */
@@ -59,7 +60,7 @@ async function rawRequest(path: string, init: RequestInit = {}): Promise<Respons
 async function parse<T>(res: Response): Promise<T> {
   if (res.status === 204) return undefined as T;
   const body = (await res.json().catch(() => ({}))) as { error?: string };
-  if (!res.ok) throw new ApiError(res.status, body.error ?? "Erreur réseau.");
+  if (!res.ok) throw new ApiError(res.status, body.error ?? tr("ui.api.networkError"));
   return body as T;
 }
 

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button, Field, Segmented, Txt } from "@/components/ui";
+import { t as tr } from "@/i18n";
 import { checkDayFr, maskDayFr } from "@/lib/format";
 import { font, radius, space, useTheme } from "@/lib/theme";
 import { useRobi } from "@/components/RobiToast";
@@ -67,7 +68,7 @@ export function DoneSheet({
       {
         onSuccess: () => {
           void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-          robi.say(successText ?? `« ${itemName} » est noté dans l'historique. J'ai recalculé la prochaine échéance.`, { title: "Bravo !", mood: "celebrate" });
+          robi.say(successText ?? tr("vehicle.done.success", { name: itemName }), { title: tr("vehicle.done.bravo"), mood: "celebrate" });
           onClose();
         },
       },
@@ -79,7 +80,7 @@ export function DoneSheet({
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, justifyContent: "flex-end" }}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Fermer"
+          accessibilityLabel={tr("common.close")}
           onPress={onClose}
           style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: t.overlay }}
         />
@@ -96,64 +97,64 @@ export function DoneSheet({
               <Txt variant="heading" accessibilityRole="header">
                 {itemName}
               </Txt>
-              <Txt tone="muted">{intro ?? "C'est noté dans l'historique de la voiture. Vous pourrez le supprimer si besoin."}</Txt>
+              <Txt tone="muted">{intro ?? tr("vehicle.done.intro")}</Txt>
             </View>
 
             <View style={{ gap: space.sm }}>
               <Txt variant="caption" style={{ fontFamily: font.semibold }}>
-                Quand ?
+                {tr("vehicle.done.when")}
               </Txt>
               <Segmented<"today" | "other">
                 value={when}
                 onChange={chooseWhen}
                 options={[
-                  { value: "today", label: "Aujourd'hui" },
-                  { value: "other", label: "Une date passée" },
+                  { value: "today", label: tr("common.today") },
+                  { value: "other", label: tr("vehicle.done.pastDate") },
                 ]}
               />
             </View>
             {when === "other" ? (
               <Field
-                label="Date"
+                label={tr("vehicle.done.date")}
                 icon="calendar-outline"
                 value={dayInput}
                 onChangeText={(v) => setDayInput(maskDayFr(v))}
                 keyboardType="number-pad"
-                placeholder="JJ/MM/AAAA"
+                placeholder={tr("dayInput.placeholder")}
                 maxLength={10}
                 error={dayError}
-                helper="Celle du carnet d'entretien ou de la facture."
-                accessibilityHint="Jour, mois et année, par exemple 14/03/2026"
+                helper={tr("vehicle.done.dateHelper")}
+                accessibilityHint={tr("vehicle.done.dateHint")}
               />
             ) : null}
 
             <Field
-              label={when === "today" ? "Kilométrage aujourd'hui" : "Kilométrage ce jour-là"}
+              label={when === "today" ? tr("vehicle.done.kmToday") : tr("vehicle.done.kmThatDay")}
               icon="speedometer-outline"
               value={kmInput}
               onChangeText={(v) => setKmInput(v.replace(/\D/g, "").slice(0, 7))}
               keyboardType="number-pad"
-              placeholder="Ex. 85000"
-              accessibilityHint="Kilométrage du compteur le jour de l'entretien"
+              placeholder={tr("vehicle.mileage.placeholder")}
+              accessibilityHint={tr("vehicle.done.kmHint")}
             />
             <Field
-              label="Prix payé (facultatif)"
+              label={tr("vehicle.done.price")}
               icon="cash-outline"
               value={costInput}
               onChangeText={(v) => setCostInput(v.replace(/[^\d.,]/g, "").slice(0, 9))}
               keyboardType="decimal-pad"
-              placeholder="Ex. 120"
-              helper="En dinars (DT), pièces et main-d'œuvre. Sert à suivre vos dépenses."
-              error={costValid ? null : "Montant invalide"}
-              accessibilityHint="Montant total en dinars, laissez vide si vous ne savez pas"
+              placeholder={tr("vehicle.done.pricePlaceholder")}
+              helper={tr("vehicle.done.priceHelper")}
+              error={costValid ? null : tr("vehicle.done.priceInvalid")}
+              accessibilityHint={tr("vehicle.done.priceHint")}
             />
             <Field
-              label="Note (facultatif)"
+              label={tr("vehicle.done.note")}
               icon="create-outline"
               value={note}
               onChangeText={(v) => setNote(v.slice(0, 300))}
-              placeholder="Ex. huile Total 5W-30, garage Ben Salah"
-              accessibilityHint="Huile utilisée, garage, remarque"
+              placeholder={tr("vehicle.done.notePlaceholder")}
+              accessibilityHint={tr("vehicle.done.noteHint")}
             />
 
             {done.error ? (
@@ -161,8 +162,8 @@ export function DoneSheet({
                 {done.error.message}
               </Txt>
             ) : null}
-            <Button label="Enregistrer" icon="checkmark-done-outline" loading={done.isPending} disabled={!ready} onPress={save} />
-            <Button label="Annuler" variant="ghost" size="md" onPress={onClose} />
+            <Button label={tr("common.save")} icon="checkmark-done-outline" loading={done.isPending} disabled={!ready} onPress={save} />
+            <Button label={tr("common.cancel")} variant="ghost" size="md" onPress={onClose} />
           </ScrollView>
         </View>
       </KeyboardAvoidingView>

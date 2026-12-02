@@ -6,32 +6,54 @@ import { Pressable, View } from "react-native";
 import { DoneSheet } from "@/components/DoneSheet";
 import { RobotGuide } from "@/components/Robot";
 import { Appear, Button, Card, Field, Pill, SectionTitle, Skeleton, Txt, type IconName } from "@/components/ui";
+import { dirIcon, t as tr, tp, type TKey } from "@/i18n";
 import { dateFr, km } from "@/lib/format";
 import { font, radius, space, useTheme } from "@/lib/theme";
 import type { Maintenance, MaintenanceItem } from "@/lib/types";
 import { useUpdateVehicle } from "@/lib/vehicles";
 import { useRobi } from "@/components/RobiToast";
 
-const ACTION: Record<MaintenanceItem["action"], string> = {
-  remplacer: "Remplacer",
-  controler: "Contrôler",
-  vidanger: "Vidanger",
-  nettoyer: "Nettoyer",
+const ACTION_KEY: Record<MaintenanceItem["action"], TKey> = {
+  remplacer: "vehicle.action.remplacer",
+  controler: "vehicle.action.controler",
+  vidanger: "vehicle.action.vidanger",
+  nettoyer: "vehicle.action.nettoyer",
 };
 
-export const CATEGORY_LABEL: Record<string, string> = {
-  moteur: "Moteur",
-  filtres: "Filtres",
-  distribution: "Distribution",
-  allumage: "Allumage",
-  freinage: "Freinage",
-  refroidissement: "Refroidissement",
-  transmission: "Transmission",
-  pneus: "Pneus",
-  climatisation: "Climatisation",
-  electricite: "Électricité",
-  autre: "Autre",
+/** "Remplacer", "Contrôler"... in the owner's language ("" if unknown). */
+function actionLabel(action: MaintenanceItem["action"]): string {
+  const key = ACTION_KEY[action];
+  return key ? tr(key) : "";
+}
+
+const CATEGORY_KEY: Record<string, TKey> = {
+  moteur: "vehicle.category.moteur",
+  filtres: "vehicle.category.filtres",
+  distribution: "vehicle.category.distribution",
+  allumage: "vehicle.category.allumage",
+  freinage: "vehicle.category.freinage",
+  refroidissement: "vehicle.category.refroidissement",
+  transmission: "vehicle.category.transmission",
+  pneus: "vehicle.category.pneus",
+  climatisation: "vehicle.category.climatisation",
+  electricite: "vehicle.category.electricite",
+  autre: "vehicle.category.autre",
 };
+
+/** Category name in the owner's language ("Moteur" / "المحرك"); an unknown category is returned as it is. */
+export function categoryLabel(cat: string): string {
+  const key = Object.prototype.hasOwnProperty.call(CATEGORY_KEY, cat) ? CATEGORY_KEY[cat] : undefined;
+  return key ? tr(key) : cat;
+}
+
+/**
+ * Same labels as categoryLabel(), as an object: each read gives the text in
+ * the current language; an unknown category gives undefined.
+ */
+export const CATEGORY_LABEL: Record<string, string> = Object.defineProperties(
+  {} as Record<string, string>,
+  Object.fromEntries(Object.keys(CATEGORY_KEY).map((cat) => [cat, { get: () => categoryLabel(cat), enumerable: true }])),
+);
 
 export const CATEGORY_ICON: Record<string, IconName> = {
   moteur: "color-fill-outline",
@@ -49,24 +71,24 @@ export const CATEGORY_ICON: Record<string, IconName> = {
 
 function dueText(item: MaintenanceItem): string {
   // Timing belt/chain never marked done: we cannot assume it was changed.
-  if (item.unknownHistory && item.category === "distribution") return "Jamais indiqué comme fait : à vérifier maintenant";
-  const parts: string[] = [];
+  if (item.unknownHistory && item.category === "distribution") return tr("vehicle.due.unknownTiming");
+  let kmPart: string | null = null;
   if (item.nextDueKm !== null) {
-    parts.push(
+    kmPart =
       item.kmLeft !== null && item.kmLeft <= 0
-        ? `Dépassé de ${km(-item.kmLeft)}`
-        : `Dans ${km(item.kmLeft ?? 0)} (à ${km(item.nextDueKm)})`,
-    );
+        ? tr("vehicle.due.overKm", { km: km(-item.kmLeft) })
+        : tr("vehicle.due.inKm", { left: km(item.kmLeft ?? 0), at: km(item.nextDueKm) });
   }
-  if (item.nextDueDate) parts.push(`avant le ${dateFr(item.nextDueDate)}`);
-  return parts.join(" ou ") || "Selon contrôle";
+  const datePart = item.nextDueDate ? tr("vehicle.due.beforeDate", { date: dateFr(item.nextDueDate) }) : null;
+  if (kmPart && datePart) return tr("vehicle.or", { a: kmPart, b: datePart });
+  return kmPart || datePart || tr("vehicle.due.byCheck");
 }
 
 function interval(item: MaintenanceItem): string {
-  const parts = [];
-  if (item.intervalKm) parts.push(`tous les ${km(item.intervalKm)}`);
-  if (item.intervalMonths) parts.push(`tous les ${item.intervalMonths} mois`);
-  return parts.join(" ou ");
+  const byKm = item.intervalKm ? tr("every.km", { km: km(item.intervalKm) }) : "";
+  const byMonths = item.intervalMonths ? tp("vehicle.interval.months", item.intervalMonths) : "";
+  if (byKm && byMonths) return tr("vehicle.or", { a: byKm, b: byMonths });
+  return byKm || byMonths;
 }
 
 const openItem = (vehicleId: string, itemId: string) =>
@@ -82,7 +104,7 @@ function ItemCard({ item, vehicleId, mileageKm }: { item: MaintenanceItem; vehic
     <Card style={{ gap: space.md }}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${item.name}. ${dueText(item)}. Voir les prix et les garages`}
+        accessibilityLabel={tr("vehicle.item.a11y", { name: item.name, due: dueText(item) })}
         onPress={() => openItem(vehicleId, item.id)}
         style={{ flexDirection: "row", gap: space.md }}
       >
@@ -92,14 +114,14 @@ function ItemCard({ item, vehicleId, mileageKm }: { item: MaintenanceItem; vehic
         <View style={{ flex: 1, gap: 2 }}>
           <Txt variant="bodyStrong">{item.name}</Txt>
           <Txt variant="caption" style={{ color: tone }}>
-            {ACTION[item.action] ?? ""} · {dueText(item)}
+            {actionLabel(item.action)} · {dueText(item)}
           </Txt>
           <Txt variant="micro" tone="muted">
             {interval(item)}
-            {item.lastDoneKm !== null ? ` · fait à ${km(item.lastDoneKm)}` : ""}
+            {item.lastDoneKm !== null ? ` · ${tr("vehicle.item.doneAt", { km: km(item.lastDoneKm) })}` : ""}
           </Txt>
         </View>
-        <Ionicons name="chevron-forward" size={20} color={t.muted} style={{ alignSelf: "center" }} />
+        <Ionicons name={dirIcon("chevron-forward")} size={20} color={t.muted} style={{ alignSelf: "center" }} />
       </Pressable>
       {item.note ? (
         <Txt variant="caption" tone="muted">
@@ -108,10 +130,10 @@ function ItemCard({ item, vehicleId, mileageKm }: { item: MaintenanceItem; vehic
       ) : null}
       <View style={{ flexDirection: "row", gap: space.sm }}>
         <View style={{ flex: 1 }}>
-          <Button label="Prix et garages" icon="pricetags-outline" variant="secondary" size="md" onPress={() => openItem(vehicleId, item.id)} />
+          <Button label={tr("vehicle.item.pricesAndShops")} icon="pricetags-outline" variant="secondary" size="md" onPress={() => openItem(vehicleId, item.id)} />
         </View>
         <View style={{ flex: 1 }}>
-          <Button label="C'est fait" icon="checkmark-done-outline" variant="ghost" size="md" onPress={() => setAsking(true)} />
+          <Button label={tr("vehicle.item.done")} icon="checkmark-done-outline" variant="ghost" size="md" onPress={() => setAsking(true)} />
         </View>
       </View>
       {asking ? (
@@ -138,14 +160,14 @@ function MileageCard({ vehicleId, mileageKm }: { vehicleId: string; mileageKm: n
         </View>
         <View style={{ flex: 1 }}>
           <Txt variant="caption" tone="muted">
-            Kilométrage
+            {tr("vehicle.mileage.label")}
           </Txt>
           <Txt variant="title" style={{ fontVariant: ["tabular-nums"] }}>
             {km(mileageKm)}
           </Txt>
         </View>
         <View style={{ width: 120 }}>
-          <Button label="Modifier" icon="create-outline" variant="ghost" size="md" onPress={() => setEditing(true)} />
+          <Button label={tr("vehicle.mileage.edit")} icon="create-outline" variant="ghost" size="md" onPress={() => setEditing(true)} />
         </View>
       </Card>
     );
@@ -153,16 +175,16 @@ function MileageCard({ vehicleId, mileageKm }: { vehicleId: string; mileageKm: n
   return (
     <Card>
       <Field
-        label="Kilométrage actuel du compteur"
+        label={tr("vehicle.mileage.fieldLabel")}
         icon="speedometer-outline"
         value={input}
         onChangeText={(v) => setInput(v.replace(/\D/g, "").slice(0, 7))}
         keyboardType="number-pad"
-        placeholder="Ex. 85000"
-        helper="Mettez-le à jour de temps en temps pour garder un suivi juste."
+        placeholder={tr("vehicle.mileage.placeholder")}
+        helper={tr("vehicle.mileage.helper")}
       />
       <Button
-        label="Enregistrer"
+        label={tr("common.save")}
         icon="save-outline"
         loading={update.isPending}
         disabled={!valid}
@@ -172,7 +194,7 @@ function MileageCard({ vehicleId, mileageKm }: { vehicleId: string; mileageKm: n
             {
               onSuccess: () => {
                 void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-                robi.say(`Compteur à ${km(value)} : j'ai recalculé tous vos entretiens.`, { title: "C'est noté", mood: "celebrate" });
+                robi.say(tr("vehicle.mileage.saved", { km: km(value) }), { title: tr("vehicle.noted"), mood: "celebrate" });
                 setEditing(false);
               },
             },
@@ -181,19 +203,27 @@ function MileageCard({ vehicleId, mileageKm }: { vehicleId: string; mileageKm: n
       />
       {update.error ? (
         <Txt tone="danger" accessibilityLiveRegion="polite">
-          Pas enregistré : {update.error.message}
+          {tr("vehicle.mileage.notSaved", { message: update.error.message })}
         </Txt>
       ) : null}
-      {mileageKm !== null ? <Button label="Annuler" variant="ghost" size="md" onPress={() => setEditing(false)} /> : null}
+      {mileageKm !== null ? <Button label={tr("common.cancel")} variant="ghost" size="md" onPress={() => setEditing(false)} /> : null}
     </Card>
   );
 }
 
-const GROUPS: Array<{ status: MaintenanceItem["status"]; title: string }> = [
-  { status: "overdue", title: "À faire maintenant" },
-  { status: "soon", title: "Bientôt" },
-  { status: "ok", title: "Plus tard" },
+const GROUPS: Array<{ status: MaintenanceItem["status"]; titleKey: TKey }> = [
+  { status: "overdue", titleKey: "vehicle.groups.overdue" },
+  { status: "soon", titleKey: "vehicle.groups.soon" },
+  { status: "ok", titleKey: "vehicle.groups.later" },
 ];
+
+/** The AI disclaimer, with the plan's reliability when there is one. */
+function disclaimerKey(confidence: string | null | undefined): TKey {
+  if (!confidence) return "vehicle.plan.disclaimer";
+  if (confidence === "high") return "vehicle.plan.disclaimerHigh";
+  if (confidence === "medium") return "vehicle.plan.disclaimerMedium";
+  return "vehicle.plan.disclaimerLow";
+}
 
 export function MaintenanceSection({
   vehicleId,
@@ -219,8 +249,8 @@ export function MaintenanceSection({
       <MileageCard key={String(mileageKm)} vehicleId={vehicleId} mileageKm={mileageKm} />
 
       {error && !data ? (
-        <RobotGuide mood="alert" title="Connexion impossible" action={onRetry ? { label: "Réessayer", onPress: onRetry } : undefined}>
-          Je n'arrive pas à charger le plan d'entretien. Vérifiez votre connexion internet.
+        <RobotGuide mood="alert" title={tr("common.connectionTitle")} action={onRetry ? { label: tr("common.retry"), onPress: onRetry } : undefined}>
+          {tr("vehicle.plan.loadError")}
         </RobotGuide>
       ) : loading || data?.status === "PENDING" ? (
         <View style={{ gap: space.md }}>
@@ -228,16 +258,15 @@ export function MaintenanceSection({
           <Skeleton height={110} />
         </View>
       ) : data?.status === "FAILED" ? (
-        <RobotGuide mood="alert" title="Plan d'entretien indisponible">
-          Je n'ai pas trouvé de programme d'entretien fiable pour cette version. Vérifiez les infos dans l'onglet Réglages,
-          puis relancez la recherche.
+        <RobotGuide mood="alert" title={tr("vehicle.plan.failedTitle")}>
+          {tr("vehicle.plan.failedText")}
         </RobotGuide>
       ) : mileageKm === null ? null : (
         <>
           <View style={{ flexDirection: "row", gap: space.sm, flexWrap: "wrap" }}>
-            <Pill label={`${count("overdue")} à faire`} tone={count("overdue") ? "danger" : "neutral"} icon="alert-circle" />
-            <Pill label={`${count("soon")} bientôt`} tone={count("soon") ? "warning" : "neutral"} icon="time" />
-            <Pill label={`${count("ok")} plus tard`} tone="success" icon="checkmark-circle" />
+            <Pill label={tr("vehicle.pills.overdue", { count: count("overdue") })} tone={count("overdue") ? "danger" : "neutral"} icon="alert-circle" />
+            <Pill label={tr("vehicle.pills.soon", { count: count("soon") })} tone={count("soon") ? "warning" : "neutral"} icon="time" />
+            <Pill label={tr("vehicle.pills.later", { count: count("ok") })} tone="success" icon="checkmark-circle" />
           </View>
 
           {GROUPS.map((g) => {
@@ -251,13 +280,13 @@ export function MaintenanceSection({
                     g.status === "ok" ? (
                       <Pressable onPress={() => setShowLater(!showLater)} accessibilityRole="button" hitSlop={10}>
                         <Txt variant="caption" tone="primary" style={{ fontFamily: font.semibold }}>
-                          {showLater ? "Masquer" : "Afficher"}
+                          {showLater ? tr("common.hide") : tr("common.show")}
                         </Txt>
                       </Pressable>
                     ) : undefined
                   }
                 >
-                  {g.title} ({list.length})
+                  {tr(g.titleKey)} ({list.length})
                 </SectionTitle>
                 {!hidden &&
                   list.map((i, n) => (
@@ -270,9 +299,7 @@ export function MaintenanceSection({
           })}
 
           <Txt variant="micro" tone="muted">
-            Plan indicatif établi par IA d'après le programme constructeur
-            {data?.confidence ? ` (fiabilité ${data.confidence === "high" ? "élevée" : data.confidence === "medium" ? "moyenne" : "faible"})` : ""}.
-            Vérifiez avec le carnet d'entretien ou votre garagiste.
+            {tr(disclaimerKey(data?.confidence))}
           </Txt>
         </>
       )}

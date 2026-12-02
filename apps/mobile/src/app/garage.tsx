@@ -7,8 +7,9 @@ import { RequireAuth } from "@/components/RequireAuth";
 import { useRobi, useRobiBottomInset } from "@/components/RobiToast";
 import { Robot, RobotGuide } from "@/components/Robot";
 import { Appear, Button, Card, IconButton, Pill, Skeleton, Txt } from "@/components/ui";
+import { t as tr, dirIcon, type TKey } from "@/i18n";
 import { useReduceMotion } from "@/lib/motion";
-import { vehicleTitle } from "@/lib/format";
+import { km, vehicleTitle } from "@/lib/format";
 import { radius, space, useTheme } from "@/lib/theme";
 import type { Vehicle } from "@/lib/types";
 import { useVehicles } from "@/lib/vehicles";
@@ -29,7 +30,7 @@ function VehicleCard({ v }: { v: Vehicle }) {
 
   return (
     <Link href={{ pathname: "/vehicle/[id]", params: { id: v.id } }} asChild>
-      <Pressable accessibilityRole="button" accessibilityLabel={`Ouvrir ${vehicleTitle(v)}`}>
+      <Pressable accessibilityRole="button" accessibilityLabel={tr("screens.garage.openCar", { name: vehicleTitle(v) })}>
         {({ pressed }) => (
           <Card padded={false} style={{ overflow: "hidden", opacity: pressed ? 0.9 : 1 }}>
             <View style={{ height: 150, backgroundColor: t.surface2, alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
@@ -48,16 +49,16 @@ function VehicleCard({ v }: { v: Vehicle }) {
                 <Txt variant="heading" numberOfLines={1} style={{ flex: 1 }}>
                   {vehicleTitle(v)}
                 </Txt>
-                <Ionicons name="chevron-forward" size={20} color={t.muted} />
+                <Ionicons name={dirIcon("chevron-forward")} size={20} color={t.muted} />
               </View>
               {v.status === "PENDING" ? (
-                <Pill label="Robi analyse votre voiture…" tone="primary" icon="sparkles" />
+                <Pill label={tr("screens.garage.analysing")} tone="primary" icon="sparkles" />
               ) : v.status === "FAILED" ? (
-                <Pill label="Informations à compléter" tone="danger" icon="alert-circle" />
+                <Pill label={tr("screens.garage.toComplete")} tone="danger" icon="alert-circle" />
               ) : (
                 <Txt variant="caption" tone="muted" numberOfLines={1}>
-                  {subtitle || "Fiche prête"}
-                  {v.mileageKm !== null ? ` · ${v.mileageKm.toLocaleString("fr-FR")} km` : ""}
+                  {subtitle || tr("screens.garage.ready")}
+                  {v.mileageKm !== null ? ` · ${km(v.mileageKm)}` : ""}
                 </Txt>
               )}
             </View>
@@ -115,17 +116,12 @@ function ScanSweep() {
   );
 }
 
-const TIPS = [
-  "Mettez à jour le kilométrage de temps en temps : je recalcule tout pour vous.",
-  "Dans l'onglet Entretien, touchez une pièce pour voir les prix et les garages proches.",
-  "Le Carnet de vidange vous dit combien de kilomètres il reste avant la prochaine vidange.",
-  "Quand un entretien est fait, touchez « C'est fait » : je le note dans l'historique.",
-];
+const TIPS: TKey[] = ["screens.garage.tips.0", "screens.garage.tips.1", "screens.garage.tips.2", "screens.garage.tips.3"];
 
 /** "Bonjour" / "Bonsoir" by the time of day. */
 const greeting = () => {
   const h = new Date().getHours();
-  return h >= 18 || h < 5 ? "Bonsoir !" : "Bonjour !";
+  return h >= 18 || h < 5 ? tr("screens.garage.goodEvening") : tr("screens.garage.goodMorning");
 };
 
 function GarageList() {
@@ -141,24 +137,24 @@ function GarageList() {
   const noMileage = cars.find((c) => c.status === "READY" && c.mileageKm === null);
 
   const guide = error ? (
-    <RobotGuide mood="alert" title="Connexion impossible" action={{ label: "Réessayer", onPress: () => void refetch() }}>
-      Je n'arrive pas à charger vos voitures. Vérifiez votre connexion Internet.
+    <RobotGuide mood="alert" title={tr("common.connectionTitle")} action={{ label: tr("common.retry"), onPress: () => void refetch() }}>
+      {tr("screens.garage.loadError")}
     </RobotGuide>
   ) : cars.length === 0 ? (
-    <RobotGuide mood="wave" title="Ajoutons votre voiture">
-      Il me faut seulement le numéro VIN de votre carte grise (case E). Je m'occupe du reste.
+    <RobotGuide mood="wave" title={tr("screens.garage.emptyTitle")}>
+      {tr("screens.garage.emptyText")}
     </RobotGuide>
   ) : pending ? (
-    <RobotGuide mood="thinking" title="Je travaille pour vous" compact>
-      {`J'analyse ${vehicleTitle(pending)} : fiche technique, photos et plan d'entretien. Cela prend environ une minute.`}
+    <RobotGuide mood="thinking" title={tr("screens.garage.pendingTitle")} compact>
+      {tr("screens.garage.pendingText", { name: vehicleTitle(pending) })}
     </RobotGuide>
   ) : noMileage ? (
     <RobotGuide mood="happy" compact>
-      {`Ouvrez ${vehicleTitle(noMileage)} et indiquez son kilométrage : je vous dirai quoi changer et quand.`}
+      {tr("screens.garage.noMileage", { name: vehicleTitle(noMileage) })}
     </RobotGuide>
   ) : (
     <RobotGuide mood="happy" compact>
-      Touchez une voiture pour voir son entretien, ses pièces et les garages proches.
+      {tr("screens.garage.allGood")}
     </RobotGuide>
   );
 
@@ -169,7 +165,7 @@ function GarageList() {
           size={48}
           mood="wave"
           onPress={() => {
-            robi.say(TIPS[tip % TIPS.length]!, { title: "Astuce de Robi" });
+            robi.say(tr(TIPS[tip % TIPS.length]!), { title: tr("screens.garage.tipTitle") });
             setTip(tip + 1);
           }}
         />
@@ -177,9 +173,9 @@ function GarageList() {
           <Txt variant="caption" tone="muted">
             {greeting()}
           </Txt>
-          <Txt variant="display">Mes voitures</Txt>
+          <Txt variant="display">{tr("screens.garage.title")}</Txt>
         </View>
-        <IconButton icon="settings-outline" label="Paramètres : apparence et compte" onPress={() => router.push("/settings")} />
+        <IconButton icon="settings-outline" label={tr("screens.garage.settingsLabel")} onPress={() => router.push("/settings")} />
       </View>
 
       {isLoading ? (
@@ -203,7 +199,7 @@ function GarageList() {
       )}
 
       <View style={{ position: "absolute", left: space.lg, right: space.lg, bottom: Math.max(insets.bottom, space.lg) }}>
-        <Button label="Ajouter une voiture" icon="add-circle-outline" onPress={() => router.push("/add-vehicle")} />
+        <Button label={tr("screens.garage.addCar")} icon="add-circle-outline" onPress={() => router.push("/add-vehicle")} />
       </View>
     </SafeAreaView>
   );

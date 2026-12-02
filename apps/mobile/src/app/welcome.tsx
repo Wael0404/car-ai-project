@@ -3,43 +3,47 @@ import { router } from "expo-router";
 import { useRef, useState } from "react";
 import { FlatList, Pressable, ScrollView, View, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useLanguage } from "@/components/LanguageProvider";
 import { Robot, type RobotMood } from "@/components/Robot";
 import { Button, Txt, type IconName } from "@/components/ui";
+import { t as tr, dirIcon, getLang, type TKey } from "@/i18n";
 import { markWelcomeSeen } from "@/lib/onboarding";
 import { radius, space, useTheme } from "@/lib/theme";
 
-const SLIDES: Array<{ mood: RobotMood; title: string; text: string; points: Array<{ icon: IconName; text: string }> }> = [
+// Text keys, translated while rendering (the language can change on this screen).
+const SLIDES: Array<{ mood: RobotMood; title: TKey; text: TKey; points: Array<{ icon: IconName; text: TKey }> }> = [
   {
     mood: "wave",
-    title: "Bonjour, je suis Robi",
-    text: "Je suis votre assistant auto. Je vous guide pas à pas dans l'application.",
+    title: "screens.welcome.slide1.title",
+    text: "screens.welcome.slide1.text",
     points: [
-      { icon: "car-sport-outline", text: "Ajoutez votre voiture en quelques secondes" },
-      { icon: "sparkles-outline", text: "Je trouve toutes ses caractéristiques pour vous" },
+      { icon: "car-sport-outline", text: "screens.welcome.slide1.point1" },
+      { icon: "sparkles-outline", text: "screens.welcome.slide1.point2" },
     ],
   },
   {
     mood: "thinking",
-    title: "Le numéro VIN suffit",
-    text: "Entrez le VIN de votre carte grise. J'identifie la marque, le modèle, la version et le moteur.",
+    title: "screens.welcome.slide2.title",
+    text: "screens.welcome.slide2.text",
     points: [
-      { icon: "document-text-outline", text: "Le VIN est en case E de la carte grise" },
-      { icon: "images-outline", text: "Je vous montre votre voiture en 3D ou en photos" },
+      { icon: "document-text-outline", text: "screens.welcome.slide2.point1" },
+      { icon: "images-outline", text: "screens.welcome.slide2.point2" },
     ],
   },
   {
     mood: "happy",
-    title: "Un entretien sans surprise",
-    text: "Indiquez votre kilométrage : je vous dis quoi changer, combien ça coûte et où le faire.",
+    title: "screens.welcome.slide3.title",
+    text: "screens.welcome.slide3.text",
     points: [
-      { icon: "construct-outline", text: "Vidange, filtres, freins, distribution…" },
-      { icon: "location-outline", text: "Prix des pièces et garages près de chez vous" },
+      { icon: "construct-outline", text: "screens.welcome.slide3.point1" },
+      { icon: "location-outline", text: "screens.welcome.slide3.point2" },
     ],
   },
 ];
 
 export default function Welcome() {
   const t = useTheme();
+  const { setLang } = useLanguage();
   const { width } = useWindowDimensions();
   const list = useRef<FlatList<(typeof SLIDES)[number]>>(null);
   const [index, setIndex] = useState(0);
@@ -52,11 +56,23 @@ export default function Welcome() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: t.bg }}>
-      <View style={{ alignItems: "flex-end", paddingHorizontal: space.lg }}>
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: space.lg }}>
+        <Pressable
+          onPress={() => setLang(getLang() === "ar" ? "fr" : "ar")}
+          accessibilityRole="button"
+          accessibilityLabel={tr("lang.title")}
+          hitSlop={8}
+          style={{ flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44, paddingHorizontal: space.sm }}
+        >
+          <Ionicons name="language-outline" size={18} color={t.primary} />
+          <Txt tone="primary" variant="bodyStrong">
+            {tr("lang.switchTo")}
+          </Txt>
+        </Pressable>
         {!last && (
           <Pressable onPress={finish} accessibilityRole="button" hitSlop={12} style={{ padding: space.sm }}>
             <Txt tone="muted" variant="bodyStrong">
-              Passer
+              {tr("screens.welcome.skip")}
             </Txt>
           </Pressable>
         )}
@@ -84,10 +100,10 @@ export default function Welcome() {
             </View>
             <View style={{ gap: space.sm }}>
               <Txt variant="display" style={{ textAlign: "center" }}>
-                {item.title}
+                {tr(item.title)}
               </Txt>
               <Txt tone="muted" style={{ textAlign: "center" }}>
-                {item.text}
+                {tr(item.text)}
               </Txt>
             </View>
             <View style={{ gap: space.md }}>
@@ -96,7 +112,7 @@ export default function Welcome() {
                   <View style={{ width: 40, height: 40, borderRadius: radius.md, backgroundColor: t.card, alignItems: "center", justifyContent: "center" }}>
                     <Ionicons name={p.icon} size={20} color={t.primary} />
                   </View>
-                  <Txt style={{ flex: 1 }}>{p.text}</Txt>
+                  <Txt style={{ flex: 1 }}>{tr(p.text)}</Txt>
                 </View>
               ))}
             </View>
@@ -105,7 +121,7 @@ export default function Welcome() {
       />
 
       <View style={{ padding: space.xl, gap: space.lg }}>
-        <View style={{ flexDirection: "row", justifyContent: "center", gap: 8 }} accessibilityLabel={`Étape ${index + 1} sur ${SLIDES.length}`}>
+        <View style={{ flexDirection: "row", justifyContent: "center", gap: 8 }} accessibilityLabel={tr("screens.welcome.stepLabel", { step: index + 1, total: SLIDES.length })}>
           {SLIDES.map((s, i) => (
             <View
               key={s.title}
@@ -114,8 +130,8 @@ export default function Welcome() {
           ))}
         </View>
         <Button
-          label={last ? "Commencer" : "Suivant"}
-          icon={last ? "rocket-outline" : "arrow-forward"}
+          label={last ? tr("screens.welcome.start") : tr("screens.welcome.next")}
+          icon={last ? "rocket-outline" : dirIcon("arrow-forward")}
           onPress={() => {
             if (last) return void finish();
             // Programmatic scrolls do not fire onMomentumScrollEnd on Android.

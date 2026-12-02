@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Image, Linking, Modal, Pressable, ScrollView, Share, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Appear, Button, Card, Pill, Skeleton, Txt, type IconName } from "@/components/ui";
+import { dirIcon, t as tr, tp } from "@/i18n";
 import { tnd } from "@/lib/format";
 import { font, radius, space, useTheme } from "@/lib/theme";
 import type { PartOffer, PartPrices } from "@/lib/types";
@@ -43,13 +44,13 @@ function PartPhoto({
           source={{ uri }}
           style={{ width: "100%", height: "100%", opacity: indicative ? 0.85 : 1 }}
           resizeMode="contain"
-          accessibilityLabel={indicative ? `Photo indicative : ${label}` : label}
+          accessibilityLabel={indicative ? tr("parts.photo.indicativeA11y", { label }) : label}
           onError={() => setFailedUri(uri)}
         />
         {indicative ? (
           <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: "rgba(14,23,38,0.72)", paddingVertical: 2 }}>
             <Txt style={{ color: "#FFFFFF", fontSize: size < 100 ? 9 : 12, lineHeight: size < 100 ? 12 : 16, textAlign: "center", fontFamily: font.semibold }}>
-              {size < 100 ? "Indicative" : "Photo indicative"}
+              {size < 100 ? tr("parts.photo.indicativeShort") : tr("parts.photo.indicative")}
             </Txt>
           </View>
         ) : null}
@@ -61,7 +62,7 @@ function PartPhoto({
     <View
       style={{ width: size, height: size, borderRadius: radius.md, backgroundColor: t.surface2, alignItems: "center", justifyContent: "center" }}
       accessible
-      accessibilityLabel="Pas de photo"
+      accessibilityLabel={tr("parts.photo.none")}
     >
       <Ionicons name={icon} size={size * 0.4} color={t.muted} />
     </View>
@@ -86,7 +87,7 @@ function RefBadge({ offer, large }: { offer: PartOffer; large?: boolean }) {
       }}
     >
       <Txt variant={large ? "caption" : "micro"} tone="muted">
-        Réf.
+        {tr("parts.ref.short")}
       </Txt>
       {/* In the sheet: long press to copy (in the list a press opens the sheet). */}
       <Txt
@@ -110,8 +111,8 @@ function OfferSheet({ offer, icon, pending, onClose }: { offer: PartOffer; icon:
   function share() {
     const lines = [
       offer.product,
-      offer.reference ? `Référence : ${refLabel(offer)}` : null,
-      offer.priceTnd !== null ? `${tnd(offer.priceTnd)} chez ${offer.shop}` : offer.shop,
+      offer.reference ? tr("parts.share.ref", { ref: refLabel(offer) }) : null,
+      offer.priceTnd !== null ? tr("parts.share.priceAt", { price: tnd(offer.priceTnd), shop: offer.shop }) : offer.shop,
       offer.url,
     ];
     void Share.share({ message: lines.filter(Boolean).join("\n") }).catch(() => {});
@@ -122,7 +123,7 @@ function OfferSheet({ offer, icon, pending, onClose }: { offer: PartOffer; icon:
       <View style={{ flex: 1, justifyContent: "flex-end" }}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Fermer"
+          accessibilityLabel={tr("common.close")}
           onPress={onClose}
           style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: t.overlay }}
         />
@@ -133,10 +134,10 @@ function OfferSheet({ offer, icon, pending, onClose }: { offer: PartOffer; icon:
           <ScrollView contentContainerStyle={{ padding: space.lg, paddingBottom: space.lg + insets.bottom, gap: space.lg }}>
             <View style={{ alignSelf: "center", width: 40, height: 4, borderRadius: 2, backgroundColor: t.border }} />
             <View style={{ alignItems: "center" }}>
-              <PartPhoto uri={offer.image} size={photo} pending={pending} icon={icon} label={`Photo : ${offer.product}`} indicative={offer.imageKind === "indicative"} />
+              <PartPhoto uri={offer.image} size={photo} pending={pending} icon={icon} label={tr("parts.photo.of", { product: offer.product })} indicative={offer.imageKind === "indicative"} />
               {offer.imageKind === "indicative" ? (
                 <Txt variant="caption" tone="muted" style={{ textAlign: "center", marginTop: space.sm }}>
-                  Photo indicative : la boutique ne montre pas la pièce. Vérifiez la référence sur son site.
+                  {tr("parts.sheet.indicativeNote")}
                 </Txt>
               ) : null}
             </View>
@@ -150,15 +151,15 @@ function OfferSheet({ offer, icon, pending, onClose }: { offer: PartOffer; icon:
               <RefBadge offer={offer} large />
               {offer.reference ? (
                 <Txt variant="caption" tone="muted">
-                  Appui long sur la référence pour la copier. Montrez-la au vendeur pour être sûr d'avoir la bonne pièce.
+                  {tr("parts.sheet.refHint")}
                 </Txt>
               ) : pending ? (
                 <Txt variant="caption" tone="muted" accessibilityLiveRegion="polite">
-                  Recherche de la référence…
+                  {tr("parts.sheet.refPending")}
                 </Txt>
               ) : (
                 <Txt variant="caption" tone="muted">
-                  Référence non indiquée : vérifiez-la sur le site de la boutique.
+                  {tr("parts.sheet.refMissing")}
                 </Txt>
               )}
             </View>
@@ -170,12 +171,12 @@ function OfferSheet({ offer, icon, pending, onClose }: { offer: PartOffer; icon:
                 </Txt>
               </View>
               <Txt variant="title" style={{ fontVariant: ["tabular-nums"] }}>
-                {offer.priceTnd !== null ? tnd(offer.priceTnd) : "Prix sur le site"}
+                {offer.priceTnd !== null ? tnd(offer.priceTnd) : tr("parts.offer.priceOnSite")}
               </Txt>
             </View>
-            <Button label={`Voir chez ${offer.shop}`} icon="open-outline" onPress={() => void Linking.openURL(offer.url)} />
-            <Button label="Partager (référence et lien)" icon="share-social-outline" variant="secondary" onPress={share} />
-            <Button label="Fermer" variant="ghost" size="md" onPress={onClose} />
+            <Button label={tr("parts.sheet.viewAt", { shop: offer.shop })} icon="open-outline" onPress={() => void Linking.openURL(offer.url)} />
+            <Button label={tr("parts.sheet.share")} icon="share-social-outline" variant="secondary" onPress={share} />
+            <Button label={tr("common.close")} variant="ghost" size="md" onPress={onClose} />
           </ScrollView>
         </View>
       </View>
@@ -199,12 +200,16 @@ function OfferRow({
   onOpen: () => void;
 }) {
   const t = useTheme();
-  const price = offer.priceTnd !== null ? tnd(offer.priceTnd) : "prix sur le site";
+  const price = offer.priceTnd !== null ? tnd(offer.priceTnd) : tr("parts.offer.priceOnSiteLower");
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${offer.product}${offer.reference ? `, référence ${refLabel(offer)}` : ""}, ${price}, chez ${offer.shop}`}
-      accessibilityHint="Affiche la photo, la référence et le lien de la boutique"
+      accessibilityLabel={
+        offer.reference
+          ? tr("parts.offer.a11yWithRef", { product: offer.product, ref: refLabel(offer), price, shop: offer.shop })
+          : tr("parts.offer.a11y", { product: offer.product, price, shop: offer.shop })
+      }
+      accessibilityHint={tr("parts.offer.a11yHint")}
       onPress={onOpen}
       style={({ pressed }) => ({
         flexDirection: "row",
@@ -215,7 +220,7 @@ function OfferRow({
         backgroundColor: pressed ? t.surface2 : "transparent",
       })}
     >
-      <PartPhoto uri={offer.image} size={72} pending={pending} icon={icon} label={`Photo : ${offer.product}`} indicative={offer.imageKind === "indicative"} />
+      <PartPhoto uri={offer.image} size={72} pending={pending} icon={icon} label={tr("parts.photo.of", { product: offer.product })} indicative={offer.imageKind === "indicative"} />
       <View style={{ flex: 1, gap: 6 }}>
         <Txt variant="bodyStrong" numberOfLines={2}>
           {offer.product}
@@ -226,14 +231,14 @@ function OfferRow({
           <Txt variant="caption" tone="muted">
             {offer.shop}
           </Txt>
-          {cheapest ? <Pill label="Le moins cher" tone="success" /> : null}
+          {cheapest ? <Pill label={tr("parts.offer.cheapest")} tone="success" /> : null}
         </View>
       </View>
       <View style={{ alignItems: "flex-end", justifyContent: "space-between" }}>
         <Txt variant="heading" style={{ fontVariant: ["tabular-nums"] }}>
           {offer.priceTnd !== null ? tnd(offer.priceTnd) : "—"}
         </Txt>
-        <Ionicons name="chevron-forward" size={18} color={t.muted} />
+        <Ionicons name={dirIcon("chevron-forward")} size={18} color={t.muted} />
       </View>
     </Pressable>
   );
@@ -259,7 +264,7 @@ export function PartOffers({ data, icon }: { data: PartPrices; icon: IconName })
         <Card style={{ gap: space.sm }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
             <Ionicons name="ribbon-outline" size={18} color={t.primary} />
-            <Txt variant="bodyStrong">Référence d'origine (constructeur)</Txt>
+            <Txt variant="bodyStrong">{tr("parts.oem.title")}</Txt>
           </View>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
             {data.oemRefs.map((r) => (
@@ -271,14 +276,14 @@ export function PartOffers({ data, icon }: { data: PartPrices; icon: IconName })
             ))}
           </View>
           <Txt variant="caption" tone="muted">
-            Toute pièce équivalente doit correspondre à cette référence. Appui long pour la copier.
+            {tr("parts.oem.hint")}
           </Txt>
         </Card>
       )}
 
       {data.enriching ? (
         <Txt variant="caption" tone="muted" accessibilityLiveRegion="polite">
-          J'ajoute les photos et les références des pièces…
+          {tr("parts.enriching")}
         </Txt>
       ) : null}
 
@@ -293,8 +298,9 @@ export function PartOffers({ data, icon }: { data: PartPrices; icon: IconName })
                 {g.part}
               </Txt>
               <Txt variant="caption" tone="muted">
-                {g.offers.length} offre{g.offers.length > 1 ? "s" : ""}
-                {min !== null ? ` · dès ${tnd(min)}` : ""}
+                {min !== null
+                  ? tp("parts.offers.countFrom", g.offers.length, { price: tnd(min) })
+                  : tp("parts.offers.count", g.offers.length)}
               </Txt>
             </View>
             {g.offers.map((o, i) => (

@@ -1,5 +1,6 @@
 import { createContext, useContext } from "react";
 import { useColorScheme } from "react-native";
+import { t as tr, type TKey } from "@/i18n";
 
 /**
  * Design tokens. One accent (signal teal) for actions and the robot guide;
@@ -147,3 +148,23 @@ export const PAINT_COLORS = [
   { name: "Jaune", hex: "#e7b923" },
   { name: "Orange", hex: "#d9661f" },
 ];
+
+const PAINT_NAME_KEY: Record<string, TKey> = {
+  "#f2f2f2": "ui.paint.white",
+  "#1b1b1d": "ui.paint.black",
+  "#8a9099": "ui.paint.grey",
+  "#c4c8cc": "ui.paint.silver",
+  "#1f4e9c": "ui.paint.blue",
+  "#b3202a": "ui.paint.red",
+  "#2f6b3f": "ui.paint.green",
+  "#cdb994": "ui.paint.beige",
+  "#5a3d2b": "ui.paint.brown",
+  "#e7b923": "ui.paint.yellow",
+  "#d9661f": "ui.paint.orange",
+};
+
+/** Name of a paint color in the owner's language ("Gris" / "رمادي"); the hex itself if unknown. */
+export function paintColorName(hex: string): string {
+  const key = PAINT_NAME_KEY[hex.toLowerCase()];
+  return key ? tr(key) : hex;
+}
