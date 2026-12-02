@@ -17,7 +17,6 @@ model User {
   /// Tokens (jetons) left to use the AI agent. Every change is in CreditEntry.
   credits       Int            @default(0)
   creditEntries CreditEntry[]
-  priceUnlocks  PriceUnlock[]
 }
 
 /// Refresh tokens are stored hashed (SHA-256) and rotated on every use.
@@ -226,15 +225,4 @@ model CreditEntry {
 
   @@unique([reason, refId])
   @@index([userId, createdAt])
-}
-
-/// Prices of one maintenance item (for one car version) the owner unlocked with a token.
-model PriceUnlock {
-  userId    String   @db.Uuid
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  /// "<maintenance plan key>|<item id>" (same key as PartPrices)
-  key       String   @db.VarChar(320)
-  createdAt DateTime @default(now())
-
-  @@id([userId, key])
 }

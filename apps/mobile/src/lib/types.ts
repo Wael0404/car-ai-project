@@ -156,7 +156,15 @@ export interface LockedPrices {
   car: string;
 }
 
-export type CreditReason = "signup_bonus" | "ad_reward" | "dev_reward" | "vehicle_analysis" | "price_unlock" | "refund" | "admin";
+export type CreditReason =
+  | "signup_bonus"
+  | "ad_reward"
+  | "dev_reward"
+  | "vehicle_analysis"
+  | "price_unlock"
+  | "fuel_update"
+  | "refund"
+  | "admin";
 
 /** Tokens (jetons): balance, what things cost, rewarded ads watched today, last movements. */
 export interface Credits {

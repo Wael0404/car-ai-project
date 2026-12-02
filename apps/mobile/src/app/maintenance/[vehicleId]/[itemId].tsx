@@ -176,9 +176,19 @@ function PriceSearchSteps({ car, since }: { car: string; since: string }) {
  * Prices not unlocked yet: what Robi will do and what it costs. Without
  * enough tokens, a rewarded video first; the garages below stay free.
  */
-function LockedCard({ data, vehicleId, itemId }: { data: LockedPrices; vehicleId: string; itemId: string }) {
+function LockedCard({
+  data,
+  vehicleId,
+  itemId,
+  onUnlocked,
+}: {
+  data: LockedPrices;
+  vehicleId: string;
+  itemId: string;
+  onUnlocked: (unlockId: string | null) => void;
+}) {
   const credits = useCredits();
-  const unlock = useUnlockPrices(vehicleId, itemId);
+  const unlock = useUnlockPrices(vehicleId, itemId, onUnlocked);
   const balance = credits.data?.balance ?? data.balance;
   const short = balance < data.cost || isNoCredits(unlock.error);
   return (
@@ -217,7 +227,9 @@ function LockedCard({ data, vehicleId, itemId }: { data: LockedPrices; vehicleId
 
 function ItemScreen({ vehicleId, itemId }: { vehicleId: string; itemId: string }) {
   const t = useTheme();
-  const prices = usePartPrices(vehicleId, itemId);
+  // The click ("Voir les prix") that paid for the prices shown; none when the screen opens.
+  const [unlockId, setUnlockId] = useState<string | null>(null);
+  const prices = usePartPrices(vehicleId, itemId, unlockId);
   const [coords, setCoords] = useState<{ lat: number; lon: number } | null>(null);
   // "ask": not asked yet, explain first; "locating": permission given; "denied": refused.
   const [location, setLocation] = useState<"ask" | "locating" | "denied" | "blocked">("ask");
@@ -286,7 +298,7 @@ function ItemScreen({ vehicleId, itemId }: { vehicleId: string; itemId: string }
       </View>
 
       {prices.data.status === "LOCKED" ? (
-        <LockedCard data={prices.data} vehicleId={vehicleId} itemId={itemId} />
+        <LockedCard data={prices.data} vehicleId={vehicleId} itemId={itemId} onUnlocked={setUnlockId} />
       ) : (
         <>
           {prices.data.status === "PENDING" ? (

@@ -44,10 +44,9 @@ export const fr = {
 
   // What tokens are for
   "credits.uses.title": "À quoi servent les jetons",
-  "credits.uses.vehicle": "Analyser une voiture : Robi lit le numéro de châssis et trouve sa fiche complète.",
-  "credits.uses.prices": "Comparer les prix des pièces d'un entretien dans les boutiques tunisiennes.",
-  "credits.uses.free":
-    "Gratuit : carnet d'entretien, rappels, historique, garages proches, et les prix déjà débloqués.",
+  "credits.uses.vehicle": "Chaque analyse d'une voiture : ajout, nouvelle analyse ou réponse « Essence ou diesel ? ».",
+  "credits.uses.prices": "Chaque recherche des prix des pièces d'un entretien (« Voir les prix »).",
+  "credits.uses.free": "Gratuit : carnet d'entretien, rappels, historique et garages proches.",
   "credits.uses.refund": "Si Robi n'y arrive pas, vos jetons vous sont rendus automatiquement.",
 
   // History
@@ -58,6 +57,7 @@ export const fr = {
   "credits.reason.dev_reward": "Vidéo (test)",
   "credits.reason.vehicle_analysis": "Analyse d'une voiture",
   "credits.reason.price_unlock": "Prix des pièces",
+  "credits.reason.fuel_update": "Essence ou diesel",
   "credits.reason.refund": "Remboursement",
   "credits.reason.admin": "Ajustement",
 
@@ -68,13 +68,14 @@ export const fr = {
   // Locked prices (maintenance item screen)
   "credits.locked.title": "Je compare les prix pour vous",
   "credits.locked.text":
-    "Je cherche les pièces de votre {car} dans les boutiques tunisiennes, avec photos et références. Coût : {cost}, une seule fois pour cet entretien.",
+    "Je cherche les pièces de votre {car} dans les boutiques tunisiennes, avec photos et références. Coût : {cost} à chaque recherche.",
   "credits.locked.unlock": "Voir les prix ({cost})",
   "credits.locked.balance": "Votre solde : {balance}",
 
   // Cost notes
   "credits.addVehicle.cost": "L'analyse par Robi coûte {cost}. Votre solde : {balance}.",
   "credits.research.cost": "Nouvelle analyse : {cost}. Remboursement automatique si elle échoue.",
+  "credits.fuel.cost": "Chaque réponse coûte {cost} : Robi refait le plan d'entretien.",
 } as const;
 
 export const ar: { [K in keyof typeof fr]: string } = {
@@ -118,9 +119,9 @@ export const ar: { [K in keyof typeof fr]: string } = {
   "credits.sim.close": "إغلاق بدون نقطة",
 
   "credits.uses.title": "فيمَ تُستعمل النقاط",
-  "credits.uses.vehicle": "تحليل سيارة: يقرأ روبي رقم الهيكل ويجد بطاقتها الكاملة.",
-  "credits.uses.prices": "مقارنة أسعار قطع الصيانة في المتاجر التونسية.",
-  "credits.uses.free": "مجاناً: دفتر الصيانة، التذكيرات، السجلّ، الورشات القريبة، والأسعار المفتوحة سابقاً.",
+  "credits.uses.vehicle": "كل تحليل لسيارة: الإضافة، أو تحليل جديد، أو الإجابة عن «بنزين أو ديزل؟».",
+  "credits.uses.prices": "كل بحث عن أسعار قطع الصيانة («عرض الأسعار»).",
+  "credits.uses.free": "مجاناً: دفتر الصيانة، التذكيرات، السجلّ والورشات القريبة.",
   "credits.uses.refund": "إذا لم ينجح روبي، تُعاد إليك نقاطك تلقائياً.",
 
   "credits.history.title": "السجلّ",
@@ -130,6 +131,7 @@ export const ar: { [K in keyof typeof fr]: string } = {
   "credits.reason.dev_reward": "فيديو (تجربة)",
   "credits.reason.vehicle_analysis": "تحليل سيارة",
   "credits.reason.price_unlock": "أسعار القطع",
+  "credits.reason.fuel_update": "بنزين أو ديزل",
   "credits.reason.refund": "استرجاع",
   "credits.reason.admin": "تعديل",
 
@@ -138,10 +140,11 @@ export const ar: { [K in keyof typeof fr]: string } = {
 
   "credits.locked.title": "أقارن الأسعار من أجلك",
   "credits.locked.text":
-    "أبحث عن قطع سيارتك {car} في المتاجر التونسية، مع الصور والمراجع. الكلفة: {cost}، مرة واحدة فقط لهذه الصيانة.",
+    "أبحث عن قطع سيارتك {car} في المتاجر التونسية، مع الصور والمراجع. الكلفة: {cost} في كل بحث.",
   "credits.locked.unlock": "عرض الأسعار ({cost})",
   "credits.locked.balance": "رصيدك: {balance}",
 
   "credits.addVehicle.cost": "تحليل روبي يكلّف {cost}. رصيدك: {balance}.",
   "credits.research.cost": "تحليل جديد: {cost}. استرجاع تلقائي إذا فشل.",
+  "credits.fuel.cost": "كل إجابة تكلّف {cost}: يعيد روبي إعداد خطة الصيانة.",
 };

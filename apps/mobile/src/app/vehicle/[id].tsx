@@ -66,6 +66,8 @@ const fuelLabel = (fuel: string) => (Object.prototype.hasOwnProperty.call(FUEL, 
  */
 function FuelQuestion({ v, onOther }: { v: Vehicle; onOther: () => void }) {
   const setFuel = useSetFuel(v.id);
+  const credits = useCredits();
+  const cost = credits.data?.prices.vehicleAnalysis ?? 0;
   const robi = useRobi();
   function answer(fuel: string) {
     setFuel.mutate(fuel, {
@@ -90,8 +92,22 @@ function FuelQuestion({ v, onOther }: { v: Vehicle; onOther: () => void }) {
             <Button label={tr("vehicle.fuel.diesel")} variant="secondary" size="md" loading={setFuel.isPending && setFuel.variables === "Diesel"} disabled={setFuel.isPending} onPress={() => answer("Diesel")} />
           </View>
         </View>
+        {cost > 0 ? (
+          <Txt variant="caption" tone="muted" style={{ textAlign: "center" }}>
+            {tr("credits.fuel.cost", { cost: tokens(cost) })}
+          </Txt>
+        ) : null}
         <Button label={tr("vehicle.fuel.other")} variant="ghost" size="md" onPress={onOther} />
-        {setFuel.error ? <Txt tone="danger">{setFuel.error.message}</Txt> : null}
+        {isNoCredits(setFuel.error) ? (
+          <NoCreditsCard
+            needed={cost}
+            onEarned={(c) => {
+              if (c.balance >= cost) setFuel.reset();
+            }}
+          />
+        ) : setFuel.error ? (
+          <Txt tone="danger">{setFuel.error.message}</Txt>
+        ) : null}
       </View>
     </RobotGuide>
   );

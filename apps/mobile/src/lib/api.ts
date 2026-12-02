@@ -143,11 +143,16 @@ export const api = {
   addVehicle: (input: { vin: string; nickname?: string; color?: string } & OwnerHints) =>
     request<Vehicle>("/vehicles", { method: "POST", body: JSON.stringify(input) }),
   getMaintenance: (id: string) => request<Maintenance>(`/vehicles/${id}/maintenance`),
-  getPartPrices: (id: string, itemId: string) =>
-    request<PartPrices | LockedPrices>(`/vehicles/${id}/maintenance/${encodeURIComponent(itemId)}/prices`),
-  /** Spends the tokens once; the search starts (or the cached prices are returned). */
+  /** Locked until a "Voir les prix" click; then readable with that click's id. */
+  getPartPrices: (id: string, itemId: string, unlockId: string | null) =>
+    request<PartPrices | LockedPrices>(
+      `/vehicles/${id}/maintenance/${encodeURIComponent(itemId)}/prices${unlockId ? `?unlock=${unlockId}` : ""}`,
+    ),
+  /** "Voir les prix": spends the tokens (every click); the search starts or the known prices come back. */
   unlockPrices: (id: string, itemId: string) =>
-    request<PartPrices>(`/vehicles/${id}/maintenance/${encodeURIComponent(itemId)}/prices/unlock`, { method: "POST" }),
+    request<PartPrices & { unlockId: string | null }>(`/vehicles/${id}/maintenance/${encodeURIComponent(itemId)}/prices/unlock`, {
+      method: "POST",
+    }),
   getCredits: () => request<Credits>("/credits"),
   /** Development server only: a simulated rewarded ad. */
   devReward: () => request<Credits>("/rewards/dev", { method: "POST" }),

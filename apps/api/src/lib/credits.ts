@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { config } from "../config.js";
 import { Prisma } from "../generated/prisma/client.js";
 import { prisma } from "./db.js";
@@ -15,6 +16,7 @@ export type CreditReason =
   | "dev_reward"
   | "vehicle_analysis"
   | "price_unlock"
+  | "fuel_update"
   | "refund"
   | "admin";
 
@@ -28,6 +30,13 @@ export class NotEnoughCredits extends Error {
 }
 
 const isUniqueViolation = (err: unknown) => err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002";
+
+/**
+ * Short stable tag of a long cache key (price or maintenance plan key), put
+ * in ledger refIds as "<userId>|<tag>|<click id>" to find the charges of a
+ * search when it fails.
+ */
+export const keyTag = (key: string) => createHash("sha1").update(key).digest("hex").slice(0, 16);
 
 /** What each AI action costs, and what a rewarded ad gives (from config). */
 export function creditPrices() {
@@ -64,26 +73,34 @@ export async function grantCredits(userId: string, amount: number, reason: Credi
  * the same action is never charged twice. The balance can never go below 0
  * (conditional update in the same transaction as the ledger entry).
  */
-export async function spendCredits(userId: string, amount: number, reason: CreditReason, refId: string): Promise<{ charged: boolean; balance: number }> {
+export async function spendCredits(
+  userId: string,
+  amount: number,
+  reason: CreditReason,
+  refId: string,
+): Promise<{ charged: boolean; balance: number; entryId: string | null }> {
   if (amount <= 0) {
     const u = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { credits: true } });
-    return { charged: false, balance: u.credits };
+    return { charged: false, balance: u.credits, entryId: null };
   }
   const already = await prisma.creditEntry.findUnique({ where: { reason_refId: { reason, refId } } });
-  if (already) return { charged: false, balance: already.balance };
+  if (already) return { charged: false, balance: already.balance, entryId: already.id };
   try {
     return await prisma.$transaction(async (tx) => {
       const { count } = await tx.user.updateMany({ where: { id: userId, credits: { gte: amount } }, data: { credits: { decrement: amount } } });
       const user = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { credits: true } });
       if (count === 0) throw new NotEnoughCredits(amount, user.credits);
-      await tx.creditEntry.create({ data: { userId, delta: -amount, reason, refId, balance: user.credits } });
-      return { charged: true, balance: user.credits };
+      const entry = await tx.creditEntry.create({ data: { userId, delta: -amount, reason, refId, balance: user.credits } });
+      return { charged: true, balance: user.credits, entryId: entry.id };
     });
   } catch (err) {
     if (isUniqueViolation(err)) {
       // The same action was charged at the same moment by another request.
-      const u = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { credits: true } });
-      return { charged: false, balance: u.credits };
+      const [u, entry] = await Promise.all([
+        prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { credits: true } }),
+        prisma.creditEntry.findUnique({ where: { reason_refId: { reason, refId } }, select: { id: true } }),
+      ]);
+      return { charged: false, balance: u.credits, entryId: entry?.id ?? null };
     }
     throw err;
   }
@@ -111,20 +128,43 @@ export async function refundVehicleAnalyses(vin: string, since: Date): Promise<n
   return n;
 }
 
-/**
- * The price search failed for good: owners who unlocked it since it was
- * queued get their tokens back, and the prices are locked again for them
- * (unlocking again later is free: the charge is not repeated).
- */
-export async function refundPriceUnlocks(key: string, since: Date): Promise<number> {
-  const unlocks = await prisma.priceUnlock.findMany({ where: { key, createdAt: { gte: since } } });
+/** Refunds the charges of one search (by its key tag) made since it was queued. */
+async function refundSearch(reason: CreditReason, key: string, since: Date): Promise<number> {
+  const charges = await prisma.creditEntry.findMany({
+    where: { reason, refId: { contains: `|${keyTag(key)}|` }, createdAt: { gte: since } },
+    select: { id: true },
+  });
   let n = 0;
-  for (const u of unlocks) {
-    const entry = await prisma.creditEntry.findUnique({ where: { reason_refId: { reason: "price_unlock", refId: `${u.userId}|${key}` } } });
-    if (entry && (await refundCharge(entry.id))) n++;
-    await prisma.priceUnlock.delete({ where: { userId_key: { userId: u.userId, key } } }).catch(() => {});
-  }
+  for (const c of charges) if (await refundCharge(c.id)) n++;
   return n;
+}
+
+/** The price search failed for good: every click that paid for it since it was queued is refunded. */
+export const refundPriceUnlocks = (key: string, since: Date) => refundSearch("price_unlock", key, since);
+
+/** The maintenance plan for a fuel answer failed for good: those answers are refunded. */
+export const refundPlanCharges = (planKey: string, since: Date) => refundSearch("fuel_update", planKey, since);
+
+/**
+ * Each "Voir les prix" click pays for one search. Its prices stay readable
+ * this long with the click's id (search in progress, photos being added);
+ * coming back later is a new click.
+ */
+const UNLOCK_TTL_MS = 30 * 60 * 1000;
+
+export async function isPriceUnlockValid(userId: string, key: string, unlockId: string | undefined): Promise<boolean> {
+  if (!unlockId) return false;
+  const entry = await prisma.creditEntry.findFirst({
+    where: {
+      id: unlockId,
+      userId,
+      reason: "price_unlock",
+      refId: { contains: `|${keyTag(key)}|` },
+      createdAt: { gte: new Date(Date.now() - UNLOCK_TTL_MS) },
+    },
+    select: { id: true },
+  });
+  return entry !== null;
 }
 
 /** Sign-up bonus, given once per account (also to accounts created before tokens existed). */

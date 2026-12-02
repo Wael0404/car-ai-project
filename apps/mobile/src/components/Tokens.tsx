@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import { router } from "expo-router";
+import { router, usePathname } from "expo-router";
 import { useEffect, useState } from "react";
 import { Modal, Pressable, View } from "react-native";
 import { useRobi } from "@/components/RobiToast";
@@ -14,9 +14,13 @@ import type { Credits } from "@/lib/types";
 /** "6 jetons" / "6 نقاط". */
 export const tokens = (n: number) => tp("credits.count", n);
 
-/** Balance in the garage header; opens "Mes jetons". */
-export function TokenBadge() {
+/**
+ * The token balance, always in view: garage header and the top bar of every
+ * screen. Opens "Mes jetons" (except on that screen).
+ */
+export function TokenBadge({ compact = false }: { compact?: boolean }) {
   const t = useTheme();
+  const pathname = usePathname();
   const { data } = useCredits();
   if (!data) return null;
   return (
@@ -24,13 +28,15 @@ export function TokenBadge() {
       accessibilityRole="button"
       accessibilityLabel={tr("credits.badgeA11y", { count: data.balance })}
       hitSlop={6}
-      onPress={() => router.push("/credits")}
+      onPress={() => {
+        if (pathname !== "/credits") router.push("/credits");
+      }}
       style={({ pressed }) => ({
         flexDirection: "row",
         alignItems: "center",
         gap: 6,
-        height: 44,
-        paddingHorizontal: 14,
+        height: compact ? 32 : 44,
+        paddingHorizontal: compact ? 10 : 14,
         borderRadius: radius.pill,
         backgroundColor: t.warningSoft,
         opacity: pressed ? 0.7 : 1,

@@ -15,6 +15,7 @@ import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { LanguageProvider, useLanguage } from "@/components/LanguageProvider";
 import { RobiProvider } from "@/components/RobiToast";
+import { TokenBadge } from "@/components/Tokens";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { Txt } from "@/components/ui";
 import { t as tr } from "@/i18n";
@@ -41,6 +42,8 @@ function AppStack() {
           headerShadowVisible: false,
           contentStyle: { backgroundColor: t.bg },
           animation: isRTL ? "slide_from_left" : "slide_from_right",
+          // The token balance stays in view on every screen with a top bar.
+          headerRight: () => <TokenBadge compact />,
         }}
       >
         <Stack.Screen name="index" options={{ headerShown: false }} />

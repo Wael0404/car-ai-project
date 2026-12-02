@@ -1,6 +1,7 @@
 import type { Logger } from "pino";
 import { generateMaintenancePlan } from "./agent/maintenanceAgent.js";
 import type { VehicleProfile } from "./agent/schema.js";
+import { refundPlanCharges } from "./lib/credits.js";
 import { prisma } from "./lib/db.js";
 import { enqueueMaintenancePlan, type MaintenanceJobData } from "./lib/queue.js";
 
@@ -26,7 +27,12 @@ export async function ensureMaintenancePlan(profile: VehicleProfile, log: Logger
   log.info({ key }, "Maintenance plan queued");
 }
 
-export async function runMaintenancePlan(data: MaintenanceJobData, finalAttempt: boolean, log: Logger): Promise<void> {
+export async function runMaintenancePlan(
+  data: MaintenanceJobData,
+  finalAttempt: boolean,
+  log: Logger,
+  queuedAt: Date = new Date(),
+): Promise<void> {
   await prisma.maintenancePlan.update({ where: { key: data.key }, data: { attempts: { increment: 1 } } });
   try {
     const plan = await generateMaintenancePlan(data.profile as VehicleProfile);
@@ -41,6 +47,9 @@ export async function runMaintenancePlan(data: MaintenanceJobData, finalAttempt:
         where: { key: data.key },
         data: { status: "FAILED", error: (err as Error).message.slice(0, 500) },
       });
+      // "Essence ou diesel ?" answers that paid for this plan get their tokens back.
+      const refunded = await refundPlanCharges(data.key, new Date(queuedAt.getTime() - 60_000));
+      if (refunded) log.info({ key: data.key, refunded }, "Tokens refunded (maintenance plan failed)");
     }
     throw err;
   }

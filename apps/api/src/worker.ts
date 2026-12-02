@@ -123,7 +123,7 @@ const maintenanceWorker = new Worker<MaintenanceJobData>(
   async (job) => {
     const finalAttempt = job.attemptsMade + 1 >= (job.opts.attempts ?? 1);
     log.info({ key: job.data.key }, "Building maintenance plan");
-    await runMaintenancePlan(job.data, finalAttempt, log);
+    await runMaintenancePlan(job.data, finalAttempt, log, new Date(job.timestamp));
   },
   { connection: createQueueConnection(), concurrency: 2 },
 );

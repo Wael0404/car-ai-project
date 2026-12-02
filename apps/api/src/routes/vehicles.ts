@@ -5,7 +5,7 @@ import { z } from "zod";
 import { prisma } from "../lib/db.js";
 import { assetUrl, modelKey, resolveModel3D, type CatalogRow } from "../lib/model3d.js";
 import { conflictsWithFuel, FUELS, normalizeFuel, planItemFitsFuel, vehicleFuel, withDeclaredFuel } from "../lib/fuel.js";
-import { ensureSignupBonus, NotEnoughCredits, spendCredits } from "../lib/credits.js";
+import { ensureSignupBonus, isPriceUnlockValid, keyTag, NotEnoughCredits, spendCredits } from "../lib/credits.js";
 import { indicativeFile } from "../lib/indicativePhotos.js";
 import { brandFromTitle, guessPart } from "../lib/parts.js";
 import { enqueueVinResearch } from "../lib/queue.js";
@@ -206,11 +206,11 @@ export async function vehicleRoutes(app: FastifyInstance) {
     if (await prisma.vehicle.findFirst({ where: { userId, vin }, select: { id: true } })) {
       return reply.code(409).send({ error: "Cette voiture est déjà dans votre compte." });
     }
-    // The AI analysis costs tokens, charged once per account and VIN (adding the
-    // same car again later is free). Refunded if the analysis fails.
+    // Every add can run the AI analysis: it costs tokens each time, even for
+    // a car already known. Refunded if the analysis fails.
     await ensureSignupBonus(userId);
     try {
-      await spendCredits(userId, config.CREDIT_COST_VEHICLE, "vehicle_analysis", `${userId}|${vin}`);
+      await spendCredits(userId, config.CREDIT_COST_VEHICLE, "vehicle_analysis", `${userId}|add-${randomUUID()}|${vin}`);
     } catch (err) {
       if (err instanceof NotEnoughCredits) return reply.code(402).send(noCredits(err));
       throw err;
@@ -331,8 +331,18 @@ export async function vehicleRoutes(app: FastifyInstance) {
     const vehicle = await prisma.vehicle.findFirst({ where: { id, userId: req.user.sub }, include: { spec: true } });
     if (!vehicle) return reply.code(404).send({ error: "Véhicule introuvable." });
 
-    await prisma.vehicle.update({ where: { id }, data: { declaredFuel: fuel } });
+    // Each answer can run the AI (a maintenance plan for this fuel): it costs
+    // tokens every time, refunded if that plan fails.
     const profile = vehicle.spec.status === "READY" ? (vehicle.spec.data as unknown as VehicleProfile | null) : null;
+    const planKey = profile ? maintenanceKey(withDeclaredFuel(profile, fuel)) : null;
+    try {
+      await spendCredits(req.user.sub, config.CREDIT_COST_VEHICLE, "fuel_update", `${req.user.sub}|${keyTag(planKey ?? vehicle.vin)}|${randomUUID()}`);
+    } catch (err) {
+      if (err instanceof NotEnoughCredits) return reply.code(402).send(noCredits(err));
+      throw err;
+    }
+
+    await prisma.vehicle.update({ where: { id }, data: { declaredFuel: fuel } });
     if (profile && normalizeFuel(profile.engine?.fuelType) !== fuel) {
       const fixed = withDeclaredFuel(profile, fuel);
       await prisma.vehicleSpec.update({ where: { vin: vehicle.vin }, data: { data: fixed as object } });
@@ -474,15 +484,15 @@ export async function vehicleRoutes(app: FastifyInstance) {
 
   /**
    * Prices of the parts for one maintenance item on Tunisian shops + labour
-   * estimate. Costs a token the first time this owner opens them for this car
-   * version ("LOCKED" until then); afterwards free. Poll while PENDING.
+   * estimate. "LOCKED" until the owner clicks "Voir les prix" (tokens, each
+   * click); then readable with that click's id (?unlock=) while the search
+   * runs. Poll while PENDING.
    */
   app.get("/vehicles/:id/maintenance/:itemId/prices", async (req, reply) => {
     const ctx = await itemContext(req, reply);
     if (!ctx) return;
-    const unlocked =
-      config.CREDIT_COST_PRICES === 0 ||
-      (await prisma.priceUnlock.findUnique({ where: { userId_key: { userId: req.user.sub, key: ctx.key } } })) !== null;
+    const unlock = z.uuid().safeParse((req.query as { unlock?: string } | undefined)?.unlock).data;
+    const unlocked = config.CREDIT_COST_PRICES === 0 || (await isPriceUnlockValid(req.user.sub, ctx.key, unlock));
     if (!unlocked) {
       await ensureSignupBonus(req.user.sub);
       const user = await prisma.user.findUniqueOrThrow({ where: { id: req.user.sub }, select: { credits: true } });
@@ -497,24 +507,29 @@ export async function vehicleRoutes(app: FastifyInstance) {
     return pricesPayload(ctx);
   });
 
-  /** Unlocks the prices of one item with a token (refunded if the search fails). */
+  /**
+   * "Voir les prix": every click costs tokens, even when the prices are
+   * already known (refunded if the search fails). Returns the prices and the
+   * click's id, which the app sends back while it polls.
+   */
   app.post("/vehicles/:id/maintenance/:itemId/prices/unlock", async (req, reply) => {
     const ctx = await itemContext(req, reply);
     if (!ctx) return;
     const userId = req.user.sub;
     await ensureSignupBonus(userId);
+    let unlockId: string | null = null;
     try {
-      await spendCredits(userId, config.CREDIT_COST_PRICES, "price_unlock", `${userId}|${ctx.key}`);
+      ({ entryId: unlockId } = await spendCredits(
+        userId,
+        config.CREDIT_COST_PRICES,
+        "price_unlock",
+        `${userId}|${keyTag(ctx.key)}|${randomUUID()}`,
+      ));
     } catch (err) {
       if (err instanceof NotEnoughCredits) return reply.code(402).send(noCredits(err));
       throw err;
     }
-    await prisma.priceUnlock.upsert({
-      where: { userId_key: { userId, key: ctx.key } },
-      update: {},
-      create: { userId, key: ctx.key },
-    });
-    return pricesPayload(ctx);
+    return { ...(await pricesPayload(ctx)), unlockId };
   });
 
   /** Marks a maintenance item as done (at the given km, default: current mileage). */

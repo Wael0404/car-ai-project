@@ -65,6 +65,7 @@ export function useSetFuel(id: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (fuel: string) => api.setFuel(id, fuel),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["credits"] }),
     onSuccess: (vehicle) => {
       qc.setQueryData(["vehicles", id], vehicle);
       void qc.invalidateQueries({ queryKey: ["vehicles"], exact: true });
@@ -104,12 +105,12 @@ export function useMarkMaintenanceDone(id: string) {
 /** Photos/references normally arrive in a few seconds; never poll for them longer than this. */
 const ENRICH_POLL_LIMIT_MS = 90_000;
 
-export function usePartPrices(vehicleId: string, itemId: string) {
+export function usePartPrices(vehicleId: string, itemId: string, unlockId: string | null) {
   const [openedAt] = useState(() => Date.now());
   const enrichTimedOut = () => Date.now() - openedAt > ENRICH_POLL_LIMIT_MS;
   return useQuery({
-    queryKey: ["prices", vehicleId, itemId],
-    queryFn: () => api.getPartPrices(vehicleId, itemId),
+    queryKey: ["prices", vehicleId, itemId, unlockId],
+    queryFn: () => api.getPartPrices(vehicleId, itemId, unlockId),
     // Poll while the agent searches, and while photos/references are being added.
     refetchInterval: (q) => {
       const p = q.state.data as PartPrices | LockedPrices | undefined;
@@ -122,15 +123,17 @@ export function usePartPrices(vehicleId: string, itemId: string) {
   });
 }
 
-/** Unlocks the prices of one item with tokens; the search then starts. */
-export function useUnlockPrices(vehicleId: string, itemId: string) {
+/**
+ * "Voir les prix" (tokens, every click). The screen then reads the prices
+ * with this click's id; leaving the screen and coming back is a new click.
+ */
+export function useUnlockPrices(vehicleId: string, itemId: string, onUnlocked: (unlockId: string | null) => void) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: () => api.unlockPrices(vehicleId, itemId),
-    onSuccess: (prices) => {
-      qc.setQueryData(["prices", vehicleId, itemId], prices);
-      // Refetch so polling starts while the search runs.
-      void qc.invalidateQueries({ queryKey: ["prices", vehicleId, itemId] });
+    onSuccess: ({ unlockId, ...prices }) => {
+      qc.setQueryData(["prices", vehicleId, itemId, unlockId], prices);
+      onUnlocked(unlockId);
     },
     onSettled: () => qc.invalidateQueries({ queryKey: ["credits"] }),
   });
