@@ -263,6 +263,47 @@ export type ListingStatus = "DRAFT" | "PUBLISHED" | "SOLD";
 export type AgentStep = "NONE" | "PENDING" | "READY" | "FAILED";
 export type CarCondition = "excellent" | "good" | "fair" | "needs_work";
 export type PhotoSlot = "front" | "back" | "side" | "interior" | "dashboard" | "engine" | "other";
+export type Gearbox = "manual" | "automatic";
+/** Equipment and options the owner ticks (same keys as the server). */
+export type EquipmentKey =
+  | "ac"
+  | "auto_ac"
+  | "power_windows"
+  | "power_mirrors"
+  | "power_steering"
+  | "central_locking"
+  | "cruise"
+  | "keyless"
+  | "leather"
+  | "heated_seats"
+  | "sunroof"
+  | "bluetooth"
+  | "touchscreen"
+  | "gps"
+  | "carplay"
+  | "usb"
+  | "abs"
+  | "airbags"
+  | "esp"
+  | "rear_sensors"
+  | "rear_camera"
+  | "auto_lights"
+  | "rain_sensor"
+  | "alloy_wheels"
+  | "fog_lights"
+  | "led_lights"
+  | "tinted_windows"
+  | "roof_rails"
+  | "tow_bar"
+  | "awd"
+  | "charge_cable"
+  | "fast_charge"
+  | "first_hand"
+  | "no_accident"
+  | "service_book"
+  | "inspection"
+  | "new_tires"
+  | "gpl";
 /** Asking price compared with the estimate. */
 export type PriceTag = "good" | "fair" | "high";
 
@@ -308,6 +349,8 @@ export interface MyListing {
   condition: CarCondition | null;
   city: string | null;
   extras: string | null;
+  gearbox: Gearbox | null;
+  equipment: EquipmentKey[];
   estimateStatus: AgentStep;
   estimate: Estimate | null;
   estimatedAt: string | null;
@@ -353,6 +396,7 @@ export interface MarketListing extends MarketCard {
   status: ListingStatus;
   description: string | null;
   highlights: string[];
+  equipment: EquipmentKey[];
   condition: CarCondition | null;
   phone: string | null;
   views: number;

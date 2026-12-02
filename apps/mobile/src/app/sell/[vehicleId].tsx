@@ -2,12 +2,13 @@ import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useEffect, useState, type ReactNode } from "react";
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, Share, View } from "react-native";
+import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, Share, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { RequireAuth } from "@/components/RequireAuth";
 import { useRobi } from "@/components/RobiToast";
 import { RobotGuide } from "@/components/Robot";
 import { CITIES, cityLabel, EstimateCard, ListingDetailView, MarketCardView, PhotoSlots, PriceTagBadge, priceTagOf } from "@/components/Sell";
+import { EquipmentPicker, GearboxPicker, gearboxFromText, hasGearboxChoice, type CarTraits } from "@/components/Equipment";
 import { NoCreditsCard, tokens, useRobiMood } from "@/components/Tokens";
 import { SelectField } from "@/components/SelectField";
 import { Button, Card, Field, Pill, Segmented, Skeleton, Txt } from "@/components/ui";
@@ -28,8 +29,8 @@ import {
   useUnpublish,
   useWriteAd,
 } from "@/lib/listings";
-import { space, useTheme } from "@/lib/theme";
-import type { CarCondition, MyListing, Vehicle } from "@/lib/types";
+import { radius, space, useTheme } from "@/lib/theme";
+import type { CarCondition, EquipmentKey, Gearbox, MyListing, Vehicle } from "@/lib/types";
 import { useVehicle } from "@/lib/vehicles";
 
 const STEPS: TKey[] = ["sell.steps.price", "sell.steps.photos", "sell.steps.ad", "sell.steps.publish"];
@@ -91,12 +92,23 @@ function StepPrice({ v, l, onNext }: { v: Vehicle; l: MyListing | null; onNext: 
   const [condition, setCondition] = useState<CarCondition>(l?.condition ?? "good");
   const [city, setCity] = useState(l?.city ?? "");
   const [extras, setExtras] = useState(l?.extras ?? "");
+  const traits: CarTraits = { year: yearOf(v), fuel: v.fuel, bodyType: v.profile?.bodyType ?? null };
+  // The gearbox the VIN research found, until the owner says otherwise.
+  const [gearbox, setGearbox] = useState<Gearbox | null>(() => l?.gearbox ?? gearboxFromText(v.profile?.transmission));
+  const [equipment, setEquipment] = useState<EquipmentKey[]>(() => l?.equipment ?? []);
   const km = Number(mileage.replace(/\D/g, ""));
   const kmOk = mileage.trim() !== "" && km >= 0 && km <= 2_000_000;
   const pending = l?.estimateStatus === "PENDING" || estimate.isPending;
   const short = isNoCredits(estimate.error) || (credits.data !== undefined && credits.data.balance < cost);
   const { mood } = useRobiMood(cost, pending ? "thinking" : "happy");
-  const details = { mileageKm: km, condition, city: city || undefined, extras: extras.trim() || undefined };
+  const details = {
+    mileageKm: km,
+    condition,
+    city: city || undefined,
+    extras: extras.trim() || undefined,
+    gearbox: hasGearboxChoice(traits) ? gearbox : null,
+    equipment,
+  };
   const otherError = estimate.error && !isNoCredits(estimate.error) ? estimate.error.message : null;
 
   return (
@@ -142,9 +154,11 @@ function StepPrice({ v, l, onNext }: { v: Vehicle; l: MyListing | null; onNext: 
           onChange={setCity}
           placeholder={tr("sell.details.cityPlaceholder")}
         />
+        {hasGearboxChoice(traits) ? <GearboxPicker value={gearbox} onChange={setGearbox} /> : null}
+        <EquipmentPicker car={traits} value={equipment} onChange={setEquipment} />
         <Field
           label={tr("sell.details.extras")}
-          icon="list-outline"
+          icon="chatbox-ellipses-outline"
           value={extras}
           onChangeText={setExtras}
           placeholder={tr("sell.details.extrasPlaceholder")}
@@ -313,11 +327,37 @@ function StepAd({ v, l, form, setForm }: { v: Vehicle; l: MyListing | null; form
                 ["sell.estimate.typical", e.typicalTnd],
                 ["sell.estimate.high", e.highTnd],
               ] as const
-            ).map(([key, value]) => (
-              <View key={key} style={{ flex: 1 }}>
-                <Button label={`${tr(key)}\n${tnd(value)}`} variant={price === value ? "primary" : "secondary"} size="md" onPress={() => setForm({ ...form, price: String(value) })} />
-              </View>
-            ))}
+            ).map(([key, value]) => {
+              const chosen = price === value;
+              return (
+                <Pressable
+                  key={key}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: chosen }}
+                  accessibilityLabel={`${tr(key)}, ${tnd(value)}`}
+                  onPress={() => setForm({ ...form, price: String(value) })}
+                  style={({ pressed }) => ({
+                    flex: 1,
+                    alignItems: "center",
+                    gap: 2,
+                    paddingVertical: space.sm,
+                    paddingHorizontal: 4,
+                    borderRadius: radius.md,
+                    borderWidth: 1.5,
+                    borderColor: chosen ? t.primary : t.border,
+                    backgroundColor: chosen ? t.primarySoft : t.card,
+                    opacity: pressed ? 0.75 : 1,
+                  })}
+                >
+                  <Txt variant="micro" tone={chosen ? "primary" : "muted"} numberOfLines={1}>
+                    {tr(key)}
+                  </Txt>
+                  <Txt variant="bodyStrong" tone={chosen ? "primary" : "default"} numberOfLines={1} adjustsFontSizeToFit style={{ fontVariant: ["tabular-nums"] }}>
+                    {tnd(value)}
+                  </Txt>
+                </Pressable>
+              );
+            })}
           </View>
         ) : null}
         <Field

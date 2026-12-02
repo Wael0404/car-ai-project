@@ -168,7 +168,14 @@ export function Button({
       ) : (
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
           {icon ? <Ionicons name={icon} size={size === "lg" ? 20 : 18} color={palette.fg} /> : null}
-          <Text style={[type.bodyStrong, { color: palette.fg, fontSize: size === "lg" ? 16 : 15 }]}>{label}</Text>
+          <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.8}
+            style={[type.bodyStrong, { color: palette.fg, fontSize: size === "lg" ? 16 : 15, flexShrink: 1 }]}
+          >
+            {label}
+          </Text>
           {cost ? (
             <View
               style={{

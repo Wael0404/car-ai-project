@@ -8,6 +8,7 @@ import { ensureSignupBonus, NotEnoughCredits, spendCredits } from "../lib/credit
 import { prisma } from "../lib/db.js";
 import { assetUrl } from "../lib/model3d.js";
 import { normalizePhone } from "../lib/phone.js";
+import { EQUIPMENT_KEYS } from "../lib/equipment.js";
 import { enqueueListingJob } from "../lib/queue.js";
 import {
   deleteListingPhoto,
@@ -37,6 +38,12 @@ const DetailsBody = z.object({
   condition: z.enum(CONDITIONS).optional(),
   city: z.string().trim().max(40).optional(),
   extras: z.string().trim().max(300).optional(),
+  gearbox: z.enum(["manual", "automatic"]).nullable().optional(),
+  equipment: z
+    .array(z.enum(EQUIPMENT_KEYS))
+    .max(EQUIPMENT_KEYS.length)
+    .transform((keys) => [...new Set(keys)])
+    .optional(),
 });
 const ListingBody = DetailsBody.extend({
   title: z.string().trim().max(100).optional(),
@@ -96,6 +103,8 @@ function ownerDto(l: ListingFull) {
     condition: l.condition,
     city: l.city,
     extras: l.extras,
+    gearbox: l.gearbox,
+    equipment: strings(l.equipment),
     estimateStatus: l.estimateStatus,
     estimate: l.estimate,
     estimatedAt: l.estimatedAt,
@@ -338,7 +347,8 @@ export async function listingRoutes(app: FastifyInstance) {
       year: car.year,
       mileageKm: car.mileageKm,
       fuel: car.fuel,
-      gearbox: car.gearbox,
+      // "manual" / "automatic" when the owner said it (the app translates), else the research's text.
+      gearbox: l.gearbox ?? car.gearbox,
       city: l.city,
       coverUrl: cover ? assetUrl(cover.file) : null,
       photoCount: l.photos.length,
@@ -396,6 +406,7 @@ export async function listingRoutes(app: FastifyInstance) {
       status: l.status,
       description: l.description,
       highlights: strings(l.highlights),
+      equipment: strings(l.equipment),
       condition: l.condition,
       phone: l.phone,
       views: l.views + (mine ? 0 : 1),

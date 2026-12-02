@@ -195,7 +195,9 @@ export function GameButton({
             ) : (
               <>
                 {icon ? <Ionicons name={icon} size={22} color={c.fg} /> : null}
-                <Text style={[type.bodyStrong, { color: c.fg, fontSize: 16, fontFamily: font.bold }]}>{label}</Text>
+                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[type.bodyStrong, { color: c.fg, fontSize: 16, fontFamily: font.bold, flexShrink: 1 }]}>
+                  {label}
+                </Text>
                 {reward ? (
                   <View
                     style={{ flexDirection: "row", alignItems: "center", gap: 3, paddingStart: 8, paddingEnd: 6, paddingVertical: 2, borderRadius: radius.pill, backgroundColor: c.chip }}

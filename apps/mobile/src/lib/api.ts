@@ -11,6 +11,8 @@ import type {
   MyListing,
   PhotoSlot,
   CarCondition,
+  EquipmentKey,
+  Gearbox,
   OilLog,
   OwnerHints,
   PartPrices,
@@ -213,6 +215,8 @@ export interface ListingInput {
   condition?: CarCondition;
   city?: string;
   extras?: string;
+  gearbox?: Gearbox | null;
+  equipment?: EquipmentKey[];
   title?: string;
   description?: string;
   priceTnd?: number | null;
@@ -224,5 +228,7 @@ export interface EstimateInput {
   condition: CarCondition;
   city?: string;
   extras?: string;
+  gearbox?: Gearbox | null;
+  equipment?: EquipmentKey[];
   lang: "fr" | "ar";
 }

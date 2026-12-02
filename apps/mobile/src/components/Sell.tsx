@@ -3,6 +3,7 @@ import * as Haptics from "expo-haptics";
 import { useState, type ReactNode } from "react";
 import { ActivityIndicator, Alert, Image, Linking, Pressable, ScrollView, Text, View, type LayoutChangeEvent } from "react-native";
 import Svg, { Circle, Line, Path, Rect } from "react-native-svg";
+import { EquipmentList } from "@/components/Equipment";
 import { useRobi } from "@/components/RobiToast";
 import { Card, Pill, Txt, type IconName } from "@/components/ui";
 import { getLang, t as tr, tp, type TKey } from "@/i18n";
@@ -611,7 +612,9 @@ export function ListingDetailView({ data }: { data: MarketListing }) {
     ...(data.year ? [{ icon: "calendar-outline" as const, label: String(data.year) }] : []),
     ...(data.mileageKm !== null ? [{ icon: "speedometer-outline" as const, label: kmText(data.mileageKm) }] : []),
     ...(data.fuel ? [{ icon: "water-outline" as const, label: data.fuel }] : []),
-    ...(data.gearbox ? [{ icon: "cog-outline" as const, label: data.gearbox }] : []),
+    ...(data.gearbox
+      ? [{ icon: "cog-outline" as const, label: data.gearbox === "manual" || data.gearbox === "automatic" ? tr(`sell.gearbox.${data.gearbox}`) : data.gearbox }]
+      : []),
     ...(data.city ? [{ icon: "location-outline" as const, label: cityLabel(data.city) }] : []),
   ];
   return (
@@ -647,6 +650,8 @@ export function ListingDetailView({ data }: { data: MarketListing }) {
           ))}
         </View>
       ) : null}
+
+      <EquipmentList keys={data.equipment ?? []} />
 
       {data.description ? (
         <Card style={{ gap: space.sm }}>

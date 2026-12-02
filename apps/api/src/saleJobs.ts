@@ -8,6 +8,7 @@ import type { VehicleProfile } from "./agent/schema.js";
 import type { Prisma } from "./generated/prisma/client.js";
 import { refundListingCharges } from "./lib/credits.js";
 import { prisma } from "./lib/db.js";
+import { equipmentLabels, GEARBOXES, type Gearbox } from "./lib/equipment.js";
 import { vehicleFuel } from "./lib/fuel.js";
 import { parseRegistrationDate } from "./lib/maintenance.js";
 import { MODELS_DIR } from "./lib/model3d.js";
@@ -33,7 +34,7 @@ export type VehicleForSale = Prisma.VehicleGetPayload<{ include: { spec: true } 
 /** What Robi knows about the car, from its analysis, the registration card and the owner. */
 export function saleCarOf(
   v: VehicleForSale,
-  listing: { mileageKm: number | null; condition: string | null; city: string | null; extras: string | null },
+  listing: { mileageKm: number | null; condition: string | null; city: string | null; extras: string | null; gearbox?: string | null; equipment?: unknown },
 ): SaleCar {
   const p = (v.spec.status === "READY" ? v.spec.data : null) as VehicleProfile | null;
   const registered = parseRegistrationDate(v.firstRegistration);
@@ -46,7 +47,8 @@ export function saleCarOf(
     firstRegistration: v.firstRegistration,
     engine: p?.engine?.description ?? null,
     fuel: vehicleFuel(v.declaredFuel, p?.engine?.fuelType),
-    gearbox: p?.transmission ?? null,
+    // The owner knows the gearbox better than the VIN research.
+    gearbox: listing.gearbox && listing.gearbox in GEARBOXES ? GEARBOXES[listing.gearbox as Gearbox] : (p?.transmission ?? null),
     powerHp: p?.engine?.powerHp ?? null,
     bodyType: p?.bodyType ?? null,
     color: PAINT[v.color.toLowerCase()] ?? null,
@@ -54,6 +56,7 @@ export function saleCarOf(
     condition: listing.condition,
     city: listing.city,
     extras: listing.extras,
+    equipment: equipmentLabels(listing.equipment),
   };
 }
 

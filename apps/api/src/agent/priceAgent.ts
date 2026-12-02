@@ -67,7 +67,9 @@ export async function lookupPrices(profile: VehicleProfile, item: PlanItem): Pro
   const domains = config.PRICE_DOMAINS.split(",").map((d) => d.trim()).filter(Boolean);
   const runner = client.beta.messages.toolRunner({
     model: config.CLAUDE_MODEL,
-    max_tokens: 3000,
+    // Room for thinking AND the report (a small budget can be used up by the
+    // thinking after reading the shop pages, leaving an empty report).
+    max_tokens: 16000,
     ...fallbackParams(config.CLAUDE_MODEL),
     // "low" made the model skip the search and only estimate; prices need it.
     output_config: { effort: "medium" },
@@ -92,6 +94,7 @@ Fais une recherche web sur les boutiques tunisiennes pour trouver les prix des p
   }
   recordUsage("price-research", config.CLAUDE_MODEL, usages);
   if (!last || last.stop_reason === "refusal") throw new Error("Price research failed");
+  if (last.stop_reason === "max_tokens" || last.stop_reason === "pause_turn") throw new Error(`Price research incomplete (${last.stop_reason})`);
   const report = last.content
     .filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text")
     .map((b) => b.text)
@@ -99,7 +102,7 @@ Fais une recherche web sur les boutiques tunisiennes pour trouver les prix des p
 
   const response = await client.beta.messages.parse({
     model: config.CLAUDE_FAST_MODEL,
-    max_tokens: 3000,
+    max_tokens: 8000,
     ...fallbackParams(config.CLAUDE_FAST_MODEL),
     output_config: { effort: "low", format: betaZodOutputFormat(PricesSchema) },
     system: EXTRACT_SYSTEM,

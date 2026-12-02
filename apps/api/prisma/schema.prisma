@@ -258,6 +258,10 @@ model CarListing {
   /// excellent | good | fair | needs_work
   condition      String?        @db.VarChar(20)
   city           String?        @db.VarChar(40)
+  /// manual | automatic, as the owner says (the VIN research may not know).
+  gearbox        String?        @db.VarChar(12)
+  /// Ticked equipment and options (keys of src/lib/equipment.ts).
+  equipment      Json?
   extras         String?        @db.VarChar(300)
   /// The estimate: price range, comparable listings, what moves the price.
   estimateStatus AgentStep      @default(NONE)
