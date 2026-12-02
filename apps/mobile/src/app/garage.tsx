@@ -6,7 +6,7 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { RequireAuth } from "@/components/RequireAuth";
 import { useRobi, useRobiBottomInset } from "@/components/RobiToast";
 import { Robot, RobotGuide } from "@/components/Robot";
-import { TokenBadge } from "@/components/Tokens";
+import { TokenBadge, tokens, useRobiMood } from "@/components/Tokens";
 import { Appear, Button, Card, IconButton, Pill, Skeleton, Txt } from "@/components/ui";
 import { t as tr, dirIcon, type TKey } from "@/i18n";
 import { useReduceMotion } from "@/lib/motion";
@@ -132,6 +132,8 @@ function GarageList() {
   // Robi's messages stay above the "Ajouter une voiture" button.
   useRobiBottomInset(54 + space.md);
   const [tip, setTip] = useState(0);
+  // Robi sleeps without tokens, is tired when short, jumps with joy when some arrive.
+  const { mood: robiMood, energy, balance, cost } = useRobiMood(undefined, "wave");
   const { data, isLoading, isRefetching, refetch, error } = useVehicles();
   const cars = data ?? [];
   const pending = cars.find((c) => c.status === "PENDING");
@@ -164,10 +166,17 @@ function GarageList() {
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: space.lg, paddingTop: space.sm, gap: space.md }}>
         <Robot
           size={48}
-          mood="wave"
+          mood={robiMood}
           onPress={() => {
-            robi.say(tr(TIPS[tip % TIPS.length]!), { title: tr("screens.garage.tipTitle") });
-            setTip(tip + 1);
+            // Asleep or tired: Robi says how to recharge it; otherwise a tip.
+            if (energy === "sleeping") {
+              robi.say(tr("credits.robi.sleeping.text"), { title: tr("credits.robi.sleeping.title"), mood: "sleeping" });
+            } else if (energy === "tired") {
+              robi.say(tr("credits.robi.tired.text", { cost: tokens(cost), balance: tokens(balance ?? 0) }), { title: tr("credits.robi.tired.title"), mood: "tired" });
+            } else {
+              robi.say(tr(TIPS[tip % TIPS.length]!), { title: tr("screens.garage.tipTitle") });
+              setTip(tip + 1);
+            }
           }}
         />
         <View style={{ flex: 1 }}>

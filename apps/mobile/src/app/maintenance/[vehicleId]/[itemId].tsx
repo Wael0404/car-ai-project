@@ -7,7 +7,7 @@ import { CATEGORY_ICON } from "@/components/MaintenanceSection";
 import { PartOffers } from "@/components/PartOffers";
 import { RequireAuth } from "@/components/RequireAuth";
 import { RobotGuide } from "@/components/Robot";
-import { NoCreditsCard, tokens } from "@/components/Tokens";
+import { NoCreditsCard, tokens, useRobiMood } from "@/components/Tokens";
 import { Button, Card, Pill, Screen, SectionTitle, Skeleton, Steps, Txt, type IconName } from "@/components/ui";
 import { t as tr } from "@/i18n";
 import { isNoCredits } from "@/lib/api";
@@ -191,13 +191,17 @@ function LockedCard({
   const unlock = useUnlockPrices(vehicleId, itemId, onUnlocked);
   const balance = credits.data?.balance ?? data.balance;
   const short = balance < data.cost || isNoCredits(unlock.error);
+  // Asleep without tokens, tired when short, happy when tokens arrive.
+  const { mood } = useRobiMood(data.cost);
+  const title = mood === "sleeping" ? tr("credits.robi.sleeping.title") : mood === "tired" ? tr("credits.robi.tired.title") : tr("credits.locked.title");
   return (
     <>
-      <RobotGuide mood="happy" title={tr("credits.locked.title")}>
+      <RobotGuide mood={mood} title={title}>
         {tr("credits.locked.text", { car: data.car, cost: tokens(data.cost) })}
       </RobotGuide>
       {short ? (
         <NoCreditsCard
+          robot={false}
           needed={data.cost}
           onEarned={(c) => {
             if (c.balance >= data.cost) unlock.reset();
@@ -206,8 +210,9 @@ function LockedCard({
       ) : (
         <View style={{ gap: space.sm }}>
           <Button
-            label={tr("credits.locked.unlock", { cost: tokens(data.cost) })}
+            label={tr("credits.locked.unlock")}
             icon="pricetags-outline"
+            cost={data.cost}
             loading={unlock.isPending}
             onPress={() => unlock.mutate()}
           />

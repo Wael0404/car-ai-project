@@ -18,7 +18,8 @@ import {
   type ScrollViewInstance,
   type ViewStyle,
 } from "react-native";
-import { t as tr, isRTL } from "@/i18n";
+import { Gem } from "@/components/Gem";
+import { t as tr, tp, isRTL } from "@/i18n";
 import { useReduceMotion } from "@/lib/motion";
 import { radius, space, type, useTheme } from "@/lib/theme";
 
@@ -120,6 +121,7 @@ export function Button({
   icon,
   variant = "primary",
   size = "lg",
+  cost,
 }: {
   label: string;
   onPress: () => void;
@@ -128,6 +130,8 @@ export function Button({
   icon?: IconName;
   variant?: "primary" | "secondary" | "ghost" | "danger";
   size?: "lg" | "md";
+  /** Tokens this action costs: a price tag (gem + number) on the button, like in a game. */
+  cost?: number;
 }) {
   const t = useTheme();
   const inactive = disabled || loading;
@@ -141,7 +145,7 @@ export function Button({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={cost ? `${label}, ${tp("credits.count", cost)}` : label}
       accessibilityState={{ disabled: !!inactive, busy: !!loading }}
       disabled={inactive}
       onPress={() => {
@@ -165,6 +169,25 @@ export function Button({
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
           {icon ? <Ionicons name={icon} size={size === "lg" ? 20 : 18} color={palette.fg} /> : null}
           <Text style={[type.bodyStrong, { color: palette.fg, fontSize: size === "lg" ? 16 : 15 }]}>{label}</Text>
+          {cost ? (
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 3,
+                paddingStart: 6,
+                paddingEnd: 8,
+                paddingVertical: 2,
+                borderRadius: radius.pill,
+                backgroundColor: variant === "primary" ? "rgba(0,0,0,0.2)" : t.warningSoft,
+              }}
+            >
+              <Gem size={14} />
+              <Text style={[type.bodyStrong, { fontSize: 14, color: variant === "primary" ? palette.fg : t.warning, fontVariant: ["tabular-nums"] }]}>
+                {cost}
+              </Text>
+            </View>
+          ) : null}
         </View>
       )}
     </Pressable>

@@ -7,7 +7,7 @@ import { ColorPicker } from "@/components/ColorPicker";
 import { cleanHints, OwnerHintsFields } from "@/components/OwnerHintsFields";
 import { RequireAuth } from "@/components/RequireAuth";
 import { RobotGuide } from "@/components/Robot";
-import { NoCreditsCard, tokens } from "@/components/Tokens";
+import { NoCreditsCard, tokens, useRobiMood } from "@/components/Tokens";
 import { Button, Field, Txt } from "@/components/ui";
 import { t as tr, dirIcon, type TKey } from "@/i18n";
 import { ApiError, isNoCredits } from "@/lib/api";
@@ -55,6 +55,7 @@ function AddVehicleForm() {
   const noCredits = isNoCredits(add.error);
   const cost = credits.data?.prices.vehicleAnalysis ?? 0;
   const short = noCredits || (credits.data !== undefined && credits.data.balance < cost);
+  const { mood } = useRobiMood(cost);
   // Another 4xx answer is about the VIN (invalid, already added): fix it on step 1.
   const vinProblem = add.error instanceof ApiError && add.error.status < 500 && !noCredits;
   const serverError = add.error
@@ -124,7 +125,7 @@ function AddVehicleForm() {
 
           {step === 2 && (
             <>
-              <RobotGuide mood="happy" title={tr("screens.addVehicle.lastTitle")}>
+              <RobotGuide mood={mood} title={tr("screens.addVehicle.lastTitle")}>
                 {tr("screens.addVehicle.lastText")}
               </RobotGuide>
               <View style={{ gap: space.md }}>
@@ -141,7 +142,7 @@ function AddVehicleForm() {
                 accessibilityHint={tr("screens.addVehicle.nicknameHint")}
               />
               {short ? (
-                <NoCreditsCard needed={cost} onEarned={() => add.reset()} />
+                <NoCreditsCard robot={false} needed={cost} onEarned={() => add.reset()} />
               ) : credits.data && cost > 0 ? (
                 <Txt variant="caption" tone="muted">
                   {tr("credits.addVehicle.cost", { cost: tokens(cost), balance: tokens(credits.data.balance) })}
@@ -164,7 +165,7 @@ function AddVehicleForm() {
               <Button label={tr("screens.addVehicle.skipStep")} variant="ghost" onPress={() => setStep(2)} />
             </>
           )}
-          {step === 2 && <Button label={tr("screens.addVehicle.submit")} icon="checkmark-circle-outline" onPress={submit} loading={add.isPending} />}
+          {step === 2 && <Button label={tr("screens.addVehicle.submit")} icon="checkmark-circle-outline" cost={cost || undefined} onPress={submit} loading={add.isPending} />}
           {step > 0 && !add.isPending && <Button label={tr("common.back")} variant="ghost" size="md" onPress={() => setStep(step - 1)} />}
         </View>
       </KeyboardAvoidingView>

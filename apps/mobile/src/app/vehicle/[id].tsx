@@ -9,7 +9,7 @@ import { cleanHints, OwnerHintsFields, prefillHints } from "@/components/OwnerHi
 import { RequireAuth } from "@/components/RequireAuth";
 import { RobotGuide } from "@/components/Robot";
 import { useRobi } from "@/components/RobiToast";
-import { NoCreditsCard, tokens } from "@/components/Tokens";
+import { NoCreditsCard, tokens, useRobiMood } from "@/components/Tokens";
 import { Appear, Button, Card, Pill, Row, Screen, ScrollTabs, SectionTitle, Skeleton, Steps, Txt } from "@/components/ui";
 import { t as tr, tp, type TKey } from "@/i18n";
 import { isNoCredits } from "@/lib/api";
@@ -69,6 +69,8 @@ function FuelQuestion({ v, onOther }: { v: Vehicle; onOther: () => void }) {
   const credits = useCredits();
   const cost = credits.data?.prices.vehicleAnalysis ?? 0;
   const robi = useRobi();
+  const { mood } = useRobiMood(cost, "thinking");
+  const short = isNoCredits(setFuel.error) || (credits.data !== undefined && credits.data.balance < cost);
   function answer(fuel: string) {
     setFuel.mutate(fuel, {
       onSuccess: () =>
@@ -79,17 +81,17 @@ function FuelQuestion({ v, onOther }: { v: Vehicle; onOther: () => void }) {
     });
   }
   return (
-    <RobotGuide mood="thinking" title={tr("vehicle.fuel.title")}>
+    <RobotGuide mood={mood} title={tr("vehicle.fuel.title")}>
       <View style={{ gap: space.md, marginTop: 4 }}>
         <Txt variant="caption" tone="muted">
           {tr("vehicle.fuel.intro")}
         </Txt>
         <View style={{ flexDirection: "row", gap: space.sm }}>
           <View style={{ flex: 1 }}>
-            <Button label={tr("vehicle.fuel.essence")} variant="secondary" size="md" loading={setFuel.isPending && setFuel.variables === "Essence"} disabled={setFuel.isPending} onPress={() => answer("Essence")} />
+            <Button label={tr("vehicle.fuel.essence")} variant="secondary" size="md" cost={cost || undefined} loading={setFuel.isPending && setFuel.variables === "Essence"} disabled={setFuel.isPending} onPress={() => answer("Essence")} />
           </View>
           <View style={{ flex: 1 }}>
-            <Button label={tr("vehicle.fuel.diesel")} variant="secondary" size="md" loading={setFuel.isPending && setFuel.variables === "Diesel"} disabled={setFuel.isPending} onPress={() => answer("Diesel")} />
+            <Button label={tr("vehicle.fuel.diesel")} variant="secondary" size="md" cost={cost || undefined} loading={setFuel.isPending && setFuel.variables === "Diesel"} disabled={setFuel.isPending} onPress={() => answer("Diesel")} />
           </View>
         </View>
         {cost > 0 ? (
@@ -98,8 +100,9 @@ function FuelQuestion({ v, onOther }: { v: Vehicle; onOther: () => void }) {
           </Txt>
         ) : null}
         <Button label={tr("vehicle.fuel.other")} variant="ghost" size="md" onPress={onOther} />
-        {isNoCredits(setFuel.error) ? (
+        {short ? (
           <NoCreditsCard
+            robot={false}
             needed={cost}
             onEarned={(c) => {
               if (c.balance >= cost) setFuel.reset();
@@ -284,6 +287,7 @@ function Settings({ v, onDeleted, startOpen }: { v: Vehicle; onDeleted: () => vo
             <Button
               label={tr("vehicle.settings.researchAgain")}
               icon="refresh"
+              cost={researchCost || undefined}
               disabled={v.status === "PENDING" || !hints.make}
               loading={research.isPending}
               onPress={() =>

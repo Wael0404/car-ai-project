@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { nativeAdsAvailable, showRewardedAd, usingTestAds } from "./ads";
 import { api, ApiError } from "./api";
 import type { Credits } from "./types";
@@ -7,6 +7,47 @@ import type { Credits } from "./types";
 /** Balance, prices, ads watched today and last movements. */
 export function useCredits() {
   return useQuery({ queryKey: ["credits"], queryFn: api.getCredits, staleTime: 10_000 });
+}
+
+/** The cheapest action of Robi (what it needs to be able to work at all). */
+export const cheapestAction = (c: Credits) => Math.min(c.prices.vehicleAnalysis, c.prices.priceUnlock);
+
+/**
+ * Robi's energy, like in a game: no token, it sleeps; fewer than an action
+ * costs, it is tired; otherwise it is ready to work.
+ */
+export type RobiEnergy = "sleeping" | "tired" | "ready";
+export function robiEnergy(balance: number, cost: number): RobiEnergy {
+  if (cost <= 0) return "ready";
+  if (balance <= 0) return "sleeping";
+  return balance < cost ? "tired" : "ready";
+}
+
+const GAIN_MS = 3500;
+
+/**
+ * The last change of the balance (+1 after a video, −2 after a click), kept
+ * a few seconds so the screen can show it; `id` changes at each new one.
+ * Nothing on the first load.
+ */
+export function useBalanceChange(balance: number | undefined) {
+  const [seen, setSeen] = useState(balance);
+  const [change, setChange] = useState<{ id: number; delta: number } | null>(null);
+  const [lastId, setLastId] = useState(0);
+  // Adjusting state while rendering (React's recommended way to react to a new prop value).
+  if (balance !== seen) {
+    setSeen(balance);
+    if (seen !== undefined && balance !== undefined) {
+      setChange({ id: lastId + 1, delta: balance - seen });
+      setLastId(lastId + 1);
+    }
+  }
+  useEffect(() => {
+    if (!change) return;
+    const timer = setTimeout(() => setChange((c) => (c?.id === change.id ? null : c)), GAIN_MS);
+    return () => clearTimeout(timer);
+  }, [change]);
+  return change;
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));

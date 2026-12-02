@@ -12,8 +12,10 @@ export const fr = {
   "credits.loadError": "Je n'arrive pas à charger vos jetons. Vérifiez votre connexion internet.",
 
   // Rewarded videos
-  "credits.earn.title": "Gagner des jetons",
-  "credits.earn.text": "Regardez une courte vidéo jusqu'au bout : le jeton est ajouté tout de suite.",
+  "credits.earn.title": "Mission du jour",
+  "credits.earn.text": "Regardez une courte vidéo jusqu'au bout : Robi reçoit son jeton tout de suite.",
+  "credits.earn.watch": "Regarder une vidéo",
+  "credits.quest.a11y": "{done} vidéos regardées sur {max} aujourd'hui",
   "credits.earn.button_one": "Regarder une vidéo (+{count} jeton)",
   "credits.earn.button_two": "Regarder une vidéo (+{count} jetons)",
   "credits.earn.button_few": "Regarder une vidéo (+{count} jetons)",
@@ -62,15 +64,36 @@ export const fr = {
   "credits.reason.admin": "Ajustement",
 
   // Not enough tokens
-  "credits.missing.title": "Pas assez de jetons",
+  "credits.missing.title": "Rechargez Robi",
   "credits.missing.text": "Il faut {needed}, vous avez {balance}. Chaque vidéo regardée jusqu'au bout rapporte {reward}.",
 
   // Locked prices (maintenance item screen)
   "credits.locked.title": "Je compare les prix pour vous",
   "credits.locked.text":
     "Je cherche les pièces de votre {car} dans les boutiques tunisiennes, avec photos et références. Coût : {cost} à chaque recherche.",
-  "credits.locked.unlock": "Voir les prix ({cost})",
+  "credits.locked.unlock": "Voir les prix",
   "credits.locked.balance": "Votre solde : {balance}",
+
+  // Robi's energy (game): asleep without tokens, tired when short, happy when it receives some
+  "credits.energy.title": "Énergie de Robi",
+  "credits.robi.sleeping.title": "Robi dort",
+  "credits.robi.sleeping.text": "Plus aucun jeton : Robi s'est endormi. Regardez une vidéo pour le réveiller.",
+  "credits.robi.tired.title": "Robi est fatigué",
+  "credits.robi.tired.text": "Il lui faut {cost} pour travailler, il lui reste {balance}.",
+  "credits.robi.ready.title": "Robi est en pleine forme",
+  "credits.robi.ready.text_one": "Assez d'énergie pour {count} action de Robi.",
+  "credits.robi.ready.text_two": "Assez d'énergie pour {count} actions de Robi.",
+  "credits.robi.ready.text_few": "Assez d'énergie pour {count} actions de Robi.",
+  "credits.robi.ready.text_many": "Assez d'énergie pour {count} actions de Robi.",
+  "credits.robi.ready.text_other": "Assez d'énergie pour {count} actions de Robi.",
+  "credits.robi.happy.title": "Robi est tout content !",
+  "credits.robi.a11y.sleeping": "Robi dort",
+  "credits.robi.a11y.tired": "Robi est fatigué",
+  "credits.charge.a11y": "Charge : {balance} sur {needed}",
+  "credits.reward.title": "Robi est rechargé !",
+  "credits.reward.balance": "Votre solde : {balance}",
+  "credits.reward.ok": "Super !",
+  "credits.reward.close": "Fermer",
 
   // Cost notes
   "credits.addVehicle.cost": "L'analyse par Robi coûte {cost}. Votre solde : {balance}.",
@@ -90,8 +113,10 @@ export const ar: { [K in keyof typeof fr]: string } = {
   "credits.intro": "النقاط تدفع عمل روبي، الذكاء الاصطناعي. كل ما تبقّى في التطبيق مجاني.",
   "credits.loadError": "لم أتمكّن من تحميل نقاطك. تحقّق من اتصالك بالإنترنت.",
 
-  "credits.earn.title": "اربح نقاطاً",
-  "credits.earn.text": "شاهد فيديو قصيراً حتى النهاية: تُضاف النقطة فوراً.",
+  "credits.earn.title": "مهمّة اليوم",
+  "credits.earn.text": "شاهد فيديو قصيراً حتى النهاية: يحصل روبي على نقطته فوراً.",
+  "credits.earn.watch": "شاهد فيديو",
+  "credits.quest.a11y": "{done} من {max} فيديو اليوم",
   "credits.earn.button_one": "شاهد فيديو (+نقطة واحدة)",
   "credits.earn.button_two": "شاهد فيديو (+نقطتان)",
   "credits.earn.button_few": "شاهد فيديو (+{count} نقاط)",
@@ -135,14 +160,34 @@ export const ar: { [K in keyof typeof fr]: string } = {
   "credits.reason.refund": "استرجاع",
   "credits.reason.admin": "تعديل",
 
-  "credits.missing.title": "نقاطك غير كافية",
+  "credits.missing.title": "اشحن روبي",
   "credits.missing.text": "تحتاج إلى {needed}، ولديك {balance}. كل فيديو تشاهده حتى النهاية يمنحك {reward}.",
 
   "credits.locked.title": "أقارن الأسعار من أجلك",
   "credits.locked.text":
     "أبحث عن قطع سيارتك {car} في المتاجر التونسية، مع الصور والمراجع. الكلفة: {cost} في كل بحث.",
-  "credits.locked.unlock": "عرض الأسعار ({cost})",
+  "credits.locked.unlock": "عرض الأسعار",
   "credits.locked.balance": "رصيدك: {balance}",
+
+  "credits.energy.title": "طاقة روبي",
+  "credits.robi.sleeping.title": "روبي نائم",
+  "credits.robi.sleeping.text": "لم تبقَ أي نقطة: نام روبي. شاهد فيديو لإيقاظه.",
+  "credits.robi.tired.title": "روبي متعب",
+  "credits.robi.tired.text": "يحتاج إلى {cost} ليعمل، وبقي له {balance}.",
+  "credits.robi.ready.title": "روبي في كامل نشاطه",
+  "credits.robi.ready.text_one": "طاقة تكفي لعمل واحد من روبي.",
+  "credits.robi.ready.text_two": "طاقة تكفي لعملين من روبي.",
+  "credits.robi.ready.text_few": "طاقة تكفي لـ{count} أعمال من روبي.",
+  "credits.robi.ready.text_many": "طاقة تكفي لـ{count} عملاً من روبي.",
+  "credits.robi.ready.text_other": "طاقة تكفي لـ{count} عمل من روبي.",
+  "credits.robi.happy.title": "روبي سعيد جداً!",
+  "credits.robi.a11y.sleeping": "روبي نائم",
+  "credits.robi.a11y.tired": "روبي متعب",
+  "credits.charge.a11y": "الشحن: {balance} من {needed}",
+  "credits.reward.title": "تمّ شحن روبي!",
+  "credits.reward.balance": "رصيدك: {balance}",
+  "credits.reward.ok": "رائع!",
+  "credits.reward.close": "إغلاق",
 
   "credits.addVehicle.cost": "تحليل روبي يكلّف {cost}. رصيدك: {balance}.",
   "credits.research.cost": "تحليل جديد: {cost}. استرجاع تلقائي إذا فشل.",

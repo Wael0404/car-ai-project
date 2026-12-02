@@ -15,7 +15,7 @@ import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { LanguageProvider, useLanguage } from "@/components/LanguageProvider";
 import { RobiProvider } from "@/components/RobiToast";
-import { TokenBadge } from "@/components/Tokens";
+import { TokenBadge, TokenRewardHost } from "@/components/Tokens";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { Txt } from "@/components/ui";
 import { t as tr } from "@/i18n";
@@ -70,6 +70,8 @@ function AppStack() {
         <Stack.Screen name="vehicle/[id]" options={{ title: "" }} />
         <Stack.Screen name="maintenance/[vehicleId]/[itemId]" options={{ title: tr("parts.screenTitle") }} />
       </Stack>
+      {/* "+1 💎, Robi est rechargé !" after a video, above every screen. */}
+      <TokenRewardHost />
     </>
   );
 }
