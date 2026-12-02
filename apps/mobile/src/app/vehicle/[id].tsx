@@ -1,7 +1,7 @@
+import { Ionicons } from "@expo/vector-icons";
 import { router, Stack, useLocalSearchParams } from "expo-router";
-import { useState } from "react";
+import { lazy, Suspense, useState, type ComponentProps } from "react";
 import { Alert, Linking, View } from "react-native";
-import { Car3D } from "@/components/Car3D";
 import { HistorySection } from "@/components/HistorySection";
 import { OilLogCard } from "@/components/OilLogCard";
 import { MaintenanceSection } from "@/components/MaintenanceSection";
@@ -16,8 +16,31 @@ import { isNoCredits } from "@/lib/api";
 import { useCredits } from "@/lib/credits";
 import { vehicleTitle } from "@/lib/format";
 import { space, useTheme } from "@/lib/theme";
+import type { Car3D as Car3DComponent } from "@/components/Car3D";
 import type { Maintenance, OwnerHints, Vehicle } from "@/lib/types";
 import { useDeleteVehicle, useMaintenance, useResearchAgain, useSetFuel, useVehicle } from "@/lib/vehicles";
+
+/**
+ * The 3D viewer (three.js, a quarter of the app) is loaded when a car is
+ * opened, not at start-up: the app starts faster, also on a slow connection.
+ */
+const Car3D = lazy(() =>
+  import("@/components/Car3D").then(
+    (m) => ({ default: m.Car3D }),
+    () => ({ default: CarPlaceholder }),
+  ),
+);
+
+/** The car's colour, if the 3D viewer could not be downloaded (very slow connection). */
+function CarPlaceholder({ color, height = 280 }: ComponentProps<typeof Car3DComponent>) {
+  const t = useTheme();
+  return (
+    <View style={{ height, alignItems: "center", justifyContent: "center", gap: space.sm, backgroundColor: t.surface2 }}>
+      <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: color, borderWidth: 2, borderColor: t.border }} />
+      <Ionicons name="car-sport" size={28} color={t.muted} />
+    </View>
+  );
+}
 
 type Tab = "entretien" | "carnet" | "historique" | "fiche" | "reglages";
 const CONFIDENCE: Record<"high" | "medium" | "low", TKey> = {
@@ -316,7 +339,9 @@ function Dashboard({ id }: { id: string }) {
       <Stack.Screen options={{ title: vehicleTitle(v) }} />
 
       <Card padded={false} style={{ overflow: "hidden" }}>
-        <Car3D model3d={v.model3d} color={v.color} height={260} />
+        <Suspense fallback={<Skeleton height={260} />}>
+          <Car3D model3d={v.model3d} color={v.color} height={260} />
+        </Suspense>
       </Card>
       {credit ? (
         <Txt variant="micro" tone="muted" onPress={() => Linking.openURL(credit.url)}>

@@ -43,9 +43,9 @@ const withTimeout = <T>(p: Promise<T>, ms: number) =>
 
 function loadSdk(): Promise<AdsSdk> {
   sdk ??= (async () => {
-    // Loaded here, not imported at the top: requiring it in Expo Go would crash.
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const ads = require("react-native-google-mobile-ads") as AdsSdk;
+    // Loaded on demand, not imported at the top: loading it without its native
+    // part (Expo Go) is fatal, and it is not downloaded until a video is asked for.
+    const ads: AdsSdk = await import("react-native-google-mobile-ads");
     // Consent form where the law asks for one (EU, UK...); nothing is shown elsewhere.
     await withTimeout(ads.AdsConsent.gatherConsent(), 8000).catch(() => {});
     await ads.default().initialize();
