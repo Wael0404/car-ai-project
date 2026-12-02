@@ -6,6 +6,11 @@ import type {
   Garage,
   LockedPrices,
   Maintenance,
+  MarketCard,
+  MarketListing,
+  MyListing,
+  PhotoSlot,
+  CarCondition,
   OilLog,
   OwnerHints,
   PartPrices,
@@ -175,4 +180,49 @@ export const api = {
   researchAgain: (id: string, hints: OwnerHints) =>
     request<void>(`/vehicles/${id}/research`, { method: "POST", body: JSON.stringify(hints) }),
   deleteVehicle: (id: string) => request<void>(`/vehicles/${id}`, { method: "DELETE" }),
+
+  // Selling a car (the owner's listing), then "Voitures à vendre".
+  getListing: (id: string) => request<MyListing | null>(`/vehicles/${id}/listing`),
+  saveListing: (id: string, input: ListingInput) =>
+    request<MyListing>(`/vehicles/${id}/listing`, { method: "PUT", body: JSON.stringify(input) }),
+  estimateListing: (id: string, input: EstimateInput) =>
+    request<MyListing>(`/vehicles/${id}/listing/estimate`, { method: "POST", body: JSON.stringify(input) }),
+  uploadListingPhoto: (id: string, input: { slot: PhotoSlot; image: string; lang: "fr" | "ar" }) =>
+    request<MyListing>(`/vehicles/${id}/listing/photos`, { method: "POST", body: JSON.stringify(input) }),
+  deleteListingPhoto: (id: string, photoId: string) =>
+    request<MyListing>(`/vehicles/${id}/listing/photos/${photoId}`, { method: "DELETE" }),
+  writeListingAd: (id: string, lang: "fr" | "ar") =>
+    request<MyListing>(`/vehicles/${id}/listing/ad`, { method: "POST", body: JSON.stringify({ lang }) }),
+  publishListing: (id: string) => request<MyListing>(`/vehicles/${id}/listing/publish`, { method: "POST", body: "{}" }),
+  unpublishListing: (id: string) => request<MyListing>(`/vehicles/${id}/listing/unpublish`, { method: "POST", body: "{}" }),
+  markListingSold: (id: string) => request<MyListing>(`/vehicles/${id}/listing/sold`, { method: "POST", body: "{}" }),
+  deleteListing: (id: string) => request<void>(`/vehicles/${id}/listing`, { method: "DELETE" }),
+  getMarket: (cursor: string | null, q: string) => {
+    const params = new URLSearchParams();
+    if (cursor) params.set("cursor", cursor);
+    if (q) params.set("q", q);
+    const qs = params.toString();
+    return request<{ items: MarketCard[]; nextCursor: string | null }>(`/market${qs ? `?${qs}` : ""}`);
+  },
+  getMarketListing: (id: string) => request<MarketListing>(`/market/${id}`),
 };
+
+/** What the owner types on their listing (all optional; "" clears the phone). */
+export interface ListingInput {
+  mileageKm?: number;
+  condition?: CarCondition;
+  city?: string;
+  extras?: string;
+  title?: string;
+  description?: string;
+  priceTnd?: number | null;
+  phone?: string;
+}
+
+export interface EstimateInput {
+  mileageKm: number;
+  condition: CarCondition;
+  city?: string;
+  extras?: string;
+  lang: "fr" | "ar";
+}

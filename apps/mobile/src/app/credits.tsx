@@ -149,6 +149,8 @@ const REASON_ICON: Record<CreditReason, IconName> = {
   vehicle_analysis: "car-sport",
   price_unlock: "pricetags",
   fuel_update: "flame",
+  car_estimate: "analytics",
+  car_ad: "megaphone",
   refund: "refresh",
   admin: "construct",
 };
@@ -195,6 +197,7 @@ function CreditsScreen() {
       <Card padded={false}>
         <UseRow first icon="car-sport-outline" text={tr("credits.uses.vehicle")} cost={data.prices.vehicleAnalysis} />
         <UseRow icon="pricetags-outline" text={tr("credits.uses.prices")} cost={data.prices.priceUnlock} />
+        <UseRow icon="analytics-outline" text={tr("credits.uses.sale")} cost={data.prices.carEstimate} />
         <UseRow icon="gift-outline" text={tr("credits.uses.free")} />
         <UseRow icon="refresh-circle-outline" text={tr("credits.uses.refund")} />
       </Card>

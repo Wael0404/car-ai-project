@@ -48,7 +48,8 @@ export const fr = {
   "credits.uses.title": "À quoi servent les jetons",
   "credits.uses.vehicle": "Chaque analyse d'une voiture : ajout, nouvelle analyse ou réponse « Essence ou diesel ? ».",
   "credits.uses.prices": "Chaque recherche des prix des pièces d'un entretien (« Voir les prix »).",
-  "credits.uses.free": "Gratuit : carnet d'entretien, rappels, historique et garages proches.",
+  "credits.uses.sale": "Vendre sa voiture : chaque estimation du prix et chaque annonce rédigée par Robi.",
+  "credits.uses.free": "Gratuit : carnet d'entretien, rappels, historique, garages proches, photos et mise en vente.",
   "credits.uses.refund": "Si Robi n'y arrive pas, vos jetons vous sont rendus automatiquement.",
 
   // History
@@ -60,6 +61,8 @@ export const fr = {
   "credits.reason.vehicle_analysis": "Analyse d'une voiture",
   "credits.reason.price_unlock": "Prix des pièces",
   "credits.reason.fuel_update": "Essence ou diesel",
+  "credits.reason.car_estimate": "Estimation du prix",
+  "credits.reason.car_ad": "Annonce de vente",
   "credits.reason.refund": "Remboursement",
   "credits.reason.admin": "Ajustement",
 
@@ -146,7 +149,8 @@ export const ar: { [K in keyof typeof fr]: string } = {
   "credits.uses.title": "فيمَ تُستعمل النقاط",
   "credits.uses.vehicle": "كل تحليل لسيارة: الإضافة، أو تحليل جديد، أو الإجابة عن «بنزين أو ديزل؟».",
   "credits.uses.prices": "كل بحث عن أسعار قطع الصيانة («عرض الأسعار»).",
-  "credits.uses.free": "مجاناً: دفتر الصيانة، التذكيرات، السجلّ والورشات القريبة.",
+  "credits.uses.sale": "بيع سيارتك: كل تقدير للسعر وكل إعلان يكتبه روبي.",
+  "credits.uses.free": "مجاناً: دفتر الصيانة، التذكيرات، السجلّ، الورشات القريبة، الصور والعرض للبيع.",
   "credits.uses.refund": "إذا لم ينجح روبي، تُعاد إليك نقاطك تلقائياً.",
 
   "credits.history.title": "السجلّ",
@@ -157,6 +161,8 @@ export const ar: { [K in keyof typeof fr]: string } = {
   "credits.reason.vehicle_analysis": "تحليل سيارة",
   "credits.reason.price_unlock": "أسعار القطع",
   "credits.reason.fuel_update": "بنزين أو ديزل",
+  "credits.reason.car_estimate": "تقدير السعر",
+  "credits.reason.car_ad": "إعلان بيع",
   "credits.reason.refund": "استرجاع",
   "credits.reason.admin": "تعديل",
 

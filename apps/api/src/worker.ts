@@ -10,6 +10,8 @@ import { AgentRefusalError, researchVehicle } from "./agent/vinAgent.js";
 import { config } from "./config.js";
 import { prisma } from "./lib/db.js";
 import {
+  LISTING_QUEUE,
+  type ListingJobData,
   MAINTENANCE_QUEUE,
   MODEL3D_QUEUE,
   PRICE_ENRICH_QUEUE,
@@ -24,6 +26,7 @@ import {
 import { ensureModel3D, runModel3DSearch } from "./model3dJobs.js";
 import { ensureMaintenancePlan, runMaintenancePlan } from "./maintenanceJobs.js";
 import { runPriceEnrichment, runPriceLookup } from "./priceJobs.js";
+import { runListingJob } from "./saleJobs.js";
 import { findReusableProfile } from "./lib/specReuse.js";
 import { withDeclaredFuel } from "./lib/fuel.js";
 import { refundVehicleAnalyses } from "./lib/credits.js";
@@ -129,6 +132,18 @@ const maintenanceWorker = new Worker<MaintenanceJobData>(
 );
 maintenanceWorker.on("failed", (job, err) => log.error({ key: job?.data.key, err: err.message }, "Maintenance job failed"));
 
+/** Selling a car: price estimate (web search) and the ad written by Robi. */
+const listingWorker = new Worker<ListingJobData>(
+  LISTING_QUEUE,
+  async (job) => {
+    const finalAttempt = job.attemptsMade + 1 >= (job.opts.attempts ?? 1);
+    log.info({ listingId: job.data.listingId, task: job.data.task }, "Sale step");
+    await runListingJob(job.data, finalAttempt, log, new Date(job.timestamp));
+  },
+  { connection: createQueueConnection(), concurrency: 3 },
+);
+listingWorker.on("failed", (job, err) => log.error({ listingId: job?.data.listingId, task: job?.data.task, err: err.message }, "Sale job failed"));
+
 const model3dWorker = new Worker<Model3DJobData>(
   MODEL3D_QUEUE,
   async (job) => {
@@ -149,6 +164,7 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
       maintenanceWorker.close(),
       priceWorker.close(),
       priceEnrichWorker.close(),
+      listingWorker.close(),
     ]);
     await prisma.$disconnect();
     process.exit(0);

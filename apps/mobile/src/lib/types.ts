@@ -163,6 +163,8 @@ export type CreditReason =
   | "vehicle_analysis"
   | "price_unlock"
   | "fuel_update"
+  | "car_estimate"
+  | "car_ad"
   | "refund"
   | "admin";
 
@@ -170,7 +172,7 @@ export type CreditReason =
 export interface Credits {
   userId: string;
   balance: number;
-  prices: { vehicleAnalysis: number; priceUnlock: number; adReward: number; maxAdsPerDay: number; signupCredits: number };
+  prices: { vehicleAnalysis: number; priceUnlock: number; carEstimate: number; carAd: number; adReward: number; maxAdsPerDay: number; signupCredits: number };
   adsToday: number;
   /** Development server: ads are simulated (Expo Go has no ad SDK). */
   devRewards: boolean;
@@ -252,4 +254,110 @@ export interface Report {
   spendByMonth: Array<{ month: string; totalTnd: number }>;
   spendByCategory: Array<{ category: string; totalTnd: number; count: number }>;
   records: Array<{ id: string; itemId: string; itemName: string | null; category: string | null; km: number; costTnd: number | null; date: string }>;
+}
+
+/* ------------------------------ Selling a car ------------------------------ */
+
+export type ListingStatus = "DRAFT" | "PUBLISHED" | "SOLD";
+/** One AI step of a listing (price estimate, ad). */
+export type AgentStep = "NONE" | "PENDING" | "READY" | "FAILED";
+export type CarCondition = "excellent" | "good" | "fair" | "needs_work";
+export type PhotoSlot = "front" | "back" | "side" | "interior" | "dashboard" | "engine" | "other";
+/** Asking price compared with the estimate. */
+export type PriceTag = "good" | "fair" | "high";
+
+/** A similar car for sale on a Tunisian site, found by Robi. */
+export interface Comparable {
+  title: string;
+  priceTnd: number | null;
+  year: number | null;
+  mileageKm: number | null;
+  fuel: string | null;
+  gearbox: string | null;
+  city: string | null;
+  source: string;
+  url: string;
+}
+
+export interface Estimate {
+  lowTnd: number;
+  quickSaleTnd: number;
+  typicalTnd: number;
+  highTnd: number;
+  confidence: "high" | "medium" | "low";
+  comparables: Comparable[];
+  factors: { label: string; effect: "up" | "down" | "neutral"; detail: string }[];
+  summary: string;
+  newPriceTnd: number | null;
+  market: { count: number; medianPriceTnd: number | null; medianKm: number | null; medianYear: number | null };
+}
+
+export interface ListingPhoto {
+  id: string;
+  slot: PhotoSlot;
+  url: string | null;
+  width: number;
+  height: number;
+}
+
+/** The owner's listing of one car (draft, on sale or sold). */
+export interface MyListing {
+  id: string;
+  status: ListingStatus;
+  mileageKm: number | null;
+  condition: CarCondition | null;
+  city: string | null;
+  extras: string | null;
+  estimateStatus: AgentStep;
+  estimate: Estimate | null;
+  estimatedAt: string | null;
+  adStatus: AgentStep;
+  title: string | null;
+  description: string | null;
+  highlights: string[];
+  photoTips: string[];
+  priceTnd: number | null;
+  priceTag: PriceTag | null;
+  phone: string | null;
+  views: number;
+  publishedAt: string | null;
+  soldAt: string | null;
+  photos: ListingPhoto[];
+  minPhotos: number;
+  /** What is still missing to publish. */
+  missing: ("photos" | "ad" | "price" | "phone")[];
+}
+
+/** A car for sale in "Voitures à vendre". */
+export interface MarketCard {
+  id: string;
+  title: string | null;
+  priceTnd: number | null;
+  priceTag: PriceTag | null;
+  make: string;
+  model: string;
+  year: number | null;
+  mileageKm: number | null;
+  fuel: string | null;
+  gearbox: string | null;
+  city: string | null;
+  coverUrl: string | null;
+  photoCount: number;
+  publishedAt: string | null;
+  mine: boolean;
+  /** Only on the owner's own listing. */
+  vehicleId: string | null;
+}
+
+export interface MarketListing extends MarketCard {
+  status: ListingStatus;
+  description: string | null;
+  highlights: string[];
+  condition: CarCondition | null;
+  phone: string | null;
+  views: number;
+  photos: ListingPhoto[];
+  sellerSince: string;
+  /** The service book kept in the app: a trust signal for buyers. */
+  service: { count: number; last: { name: string; date: string; km: number | null }[] };
 }

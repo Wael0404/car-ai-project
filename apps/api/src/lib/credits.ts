@@ -17,6 +17,8 @@ export type CreditReason =
   | "vehicle_analysis"
   | "price_unlock"
   | "fuel_update"
+  | "car_estimate"
+  | "car_ad"
   | "refund"
   | "admin";
 
@@ -43,6 +45,8 @@ export function creditPrices() {
   return {
     vehicleAnalysis: config.CREDIT_COST_VEHICLE,
     priceUnlock: config.CREDIT_COST_PRICES,
+    carEstimate: config.CREDIT_COST_ESTIMATE,
+    carAd: config.CREDIT_COST_AD,
     adReward: config.AD_REWARD_CREDITS,
     maxAdsPerDay: config.MAX_ADS_PER_DAY,
     signupCredits: config.SIGNUP_CREDITS,
@@ -132,6 +136,20 @@ export async function refundVehicleAnalyses(vin: string, since: Date): Promise<n
 async function refundSearch(reason: CreditReason, key: string, since: Date): Promise<number> {
   const charges = await prisma.creditEntry.findMany({
     where: { reason, refId: { contains: `|${keyTag(key)}|` }, createdAt: { gte: since } },
+    select: { id: true },
+  });
+  let n = 0;
+  for (const c of charges) if (await refundCharge(c.id)) n++;
+  return n;
+}
+
+/**
+ * A sale step (estimate or ad) failed for good: the clicks that paid for it
+ * since it was queued are refunded. Their refIds are "<userId>|<listingId>|<click id>".
+ */
+export async function refundListingCharges(reason: "car_estimate" | "car_ad", listingId: string, since: Date): Promise<number> {
+  const charges = await prisma.creditEntry.findMany({
+    where: { reason, refId: { contains: `|${listingId}|` }, createdAt: { gte: since } },
     select: { id: true },
   });
   let n = 0;

@@ -69,6 +69,9 @@ function AppStack() {
         />
         <Stack.Screen name="vehicle/[id]" options={{ title: "" }} />
         <Stack.Screen name="maintenance/[vehicleId]/[itemId]" options={{ title: tr("parts.screenTitle") }} />
+        <Stack.Screen name="sell/[vehicleId]" options={{ title: tr("sell.title") }} />
+        <Stack.Screen name="market/index" options={{ title: tr("market.title") }} />
+        <Stack.Screen name="market/[id]" options={{ title: "" }} />
       </Stack>
       {/* "+1 💎, Robi est rechargé !" after a video, above every screen. */}
       <TokenRewardHost />

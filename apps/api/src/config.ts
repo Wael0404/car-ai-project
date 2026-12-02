@@ -24,6 +24,14 @@ const EnvSchema = z.object({
     .optional()
     // Tunisian shops checked on 2026-11-25 (TND prices on product pages).
     .default("karhabtk.tn,vidange.tn,autopart.tn,tomobile.store,piecesauto-express.com,ivpiecesauto.com,automat.tn,bestoil.tn,autocare-raboudi.tn,dhtuning.tn,geantdrive.tn,primini.tn,lepneumatique.tn,cspddammak.com,spacenet.tn,it-tunisie.tn,safebatterie.com,sosbatterie.tn"),
+  /**
+   * Tunisian used-car sites the sale agent compares with (comma-separated).
+   * automobile.tn shows asking prices, year and km in its listings (checked 2026-12-02).
+   */
+  MARKET_DOMAINS: z
+    .string()
+    .optional()
+    .default("automobile.tn,tayara.tn,baniola.tn,9annas.tn,vente-voiture-tunisie.com"),
   /** Hugging Face token: enables 3D generation from photos (TRELLIS). */
   HF_TOKEN: z.string().optional(),
   AGENT_CONCURRENCY: z.coerce.number().int().min(1).max(50).default(4),
@@ -42,6 +50,10 @@ const EnvSchema = z.object({
   CREDIT_COST_VEHICLE: z.coerce.number().int().min(0).max(100).default(2),
   /** Unlocking the shop prices of one maintenance item (AI price search). */
   CREDIT_COST_PRICES: z.coerce.number().int().min(0).max(100).default(2),
+  /** Selling a car: price estimate from similar listings (web search). */
+  CREDIT_COST_ESTIMATE: z.coerce.number().int().min(0).max(100).default(2),
+  /** Selling a car: the ad written by Robi from the car, its photos and its service book. */
+  CREDIT_COST_AD: z.coerce.number().int().min(0).max(100).default(2),
   /** Tokens earned per rewarded ad watched to the end. */
   AD_REWARD_CREDITS: z.coerce.number().int().min(1).max(10).default(1),
   /** Rewarded ads per user and per day (limits abuse and ad fatigue). */

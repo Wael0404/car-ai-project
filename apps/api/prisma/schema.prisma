@@ -17,6 +17,7 @@ model User {
   /// Tokens (jetons) left to use the AI agent. Every change is in CreditEntry.
   credits       Int            @default(0)
   creditEntries CreditEntry[]
+  listings      CarListing[]
 }
 
 /// Refresh tokens are stored hashed (SHA-256) and rotated on every use.
@@ -35,30 +36,31 @@ model RefreshToken {
 /// A car owned by a user. Several users may own a car with the same VIN
 /// over time, so the spec lives in VehicleSpec, shared by VIN.
 model Vehicle {
-  id        String       @id @default(uuid()) @db.Uuid
-  userId    String       @db.Uuid
-  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  vin       String       @db.VarChar(17)
-  spec      VehicleSpec  @relation(fields: [vin], references: [vin])
-  nickname  String?      @db.VarChar(60)
+  id                 String              @id @default(uuid()) @db.Uuid
+  userId             String              @db.Uuid
+  user               User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  vin                String              @db.VarChar(17)
+  spec               VehicleSpec         @relation(fields: [vin], references: [vin])
+  nickname           String?             @db.VarChar(60)
   /// Paint color chosen by the user (hex). A VIN does not encode the color.
-  color     String       @default("#9aa0a6") @db.VarChar(7)
+  color              String              @default("#9aa0a6") @db.VarChar(7)
   /// What the owner declares from the registration card (carte grise):
   /// constructeur, type commercial, type constructeur, first registration.
   /// Hints for the agent.
-  declaredMake      String? @db.VarChar(40)
-  declaredModel     String? @db.VarChar(60)
-  declaredVariant   String? @db.VarChar(80)
+  declaredMake       String?             @db.VarChar(40)
+  declaredModel      String?             @db.VarChar(60)
+  declaredVariant    String?             @db.VarChar(80)
   /// Carte grise box P.3 ("Énergie"): Essence, Diesel, Hybride, Électrique, GPL
-  declaredFuel      String? @db.VarChar(20)
-  firstRegistration String? @db.VarChar(10)
+  declaredFuel       String?             @db.VarChar(20)
+  firstRegistration  String?             @db.VarChar(10)
   /// Odometer reading entered by the owner (km), for the maintenance plan.
-  mileageKm         Int?
-  mileageUpdatedAt  DateTime?
+  mileageKm          Int?
+  mileageUpdatedAt   DateTime?
   maintenanceRecords MaintenanceRecord[]
-  events            VehicleEvent[]
-  createdAt DateTime     @default(now())
-  updatedAt DateTime     @updatedAt
+  events             VehicleEvent[]
+  listing            CarListing?
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
 
   @@unique([userId, vin])
   @@index([userId])
@@ -111,19 +113,19 @@ enum SpecStatus {
 /// Result of the AI agent, cached per VIN: each VIN is researched once,
 /// whatever the number of users who add it.
 model VehicleSpec {
-  vin        String      @id @db.VarChar(17)
-  status     SpecStatus  @default(PENDING)
-  make       String?
-  model      String?
-  modelYear  Int?
-  bodyType   String?
+  vin       String     @id @db.VarChar(17)
+  status    SpecStatus @default(PENDING)
+  make      String?
+  model     String?
+  modelYear Int?
+  bodyType  String?
   /// Full structured profile (see src/agent/schema.ts).
-  data       Json?
-  error      String?
-  attempts   Int         @default(0)
-  createdAt  DateTime    @default(now())
-  updatedAt  DateTime    @updatedAt
-  vehicles   Vehicle[]
+  data      Json?
+  error     String?
+  attempts  Int        @default(0)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  vehicles  Vehicle[]
 
   @@index([status])
 }
@@ -138,16 +140,16 @@ enum PlanStatus {
 /// generated once by the AI agent and shared by every owner of that version.
 model MaintenancePlan {
   /// "make|model|generation|variant|engine|fuel" in lower case.
-  key       String     @id @db.VarChar(250)
-  status    PlanStatus @default(PENDING)
+  key        String     @id @db.VarChar(250)
+  status     PlanStatus @default(PENDING)
   /// [{ id, name, category, action, intervalKm, intervalMonths, note }]
-  items     Json?
-  notes     String?
-  confidence String?   @db.VarChar(10)
-  error     String?
-  attempts  Int        @default(0)
-  createdAt DateTime   @default(now())
-  updatedAt DateTime   @updatedAt
+  items      Json?
+  notes      String?
+  confidence String?    @db.VarChar(10)
+  error      String?
+  attempts   Int        @default(0)
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
 
   @@index([status])
 }
@@ -225,4 +227,77 @@ model CreditEntry {
 
   @@unique([reason, refId])
   @@index([userId, createdAt])
+}
+
+enum ListingStatus {
+  DRAFT
+  PUBLISHED
+  SOLD
+}
+
+/// One AI step of a listing (price estimate, ad writing).
+enum AgentStep {
+  NONE
+  PENDING
+  READY
+  FAILED
+}
+
+/// A car put up for sale by its owner (one per car). Robi estimates its price
+/// from similar listings on Tunisian sites, the owner adds real photos, Robi
+/// writes the ad; once published, every user sees it in "Voitures à vendre".
+model CarListing {
+  id             String         @id @default(uuid()) @db.Uuid
+  vehicleId      String         @unique @db.Uuid
+  vehicle        Vehicle        @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  userId         String         @db.Uuid
+  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status         ListingStatus  @default(DRAFT)
+  /// What the owner says about the car.
+  mileageKm      Int?
+  /// excellent | good | fair | needs_work
+  condition      String?        @db.VarChar(20)
+  city           String?        @db.VarChar(40)
+  extras         String?        @db.VarChar(300)
+  /// The estimate: price range, comparable listings, what moves the price.
+  estimateStatus AgentStep      @default(NONE)
+  estimate       Json?
+  estimateError  String?
+  estimatedAt    DateTime?
+  /// The ad: written by Robi from the car, its photos and its service book, edited by the owner.
+  adStatus       AgentStep      @default(NONE)
+  adError        String?
+  title          String?        @db.VarChar(100)
+  description    String?
+  highlights     Json?
+  photoTips      Json?
+  priceTnd       Int?
+  /// Normalised "+216XXXXXXXX", shown to buyers once published.
+  phone          String?        @db.VarChar(16)
+  views          Int            @default(0)
+  photos         ListingPhoto[]
+  publishedAt    DateTime?
+  soldAt         DateTime?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  @@index([status, publishedAt])
+  @@index([userId])
+}
+
+/// A real photo of the car taken by its owner: re-encoded as JPEG (location
+/// and other metadata removed) and checked by Robi at upload.
+model ListingPhoto {
+  id        String     @id @default(uuid()) @db.Uuid
+  listingId String     @db.Uuid
+  listing   CarListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  /// front | back | side | interior | dashboard | engine | other
+  slot      String     @db.VarChar(20)
+  /// Path in the models folder: listings/<listingId>/<photoId>.jpg
+  file      String     @db.VarChar(200)
+  width     Int
+  height    Int
+  createdAt DateTime   @default(now())
+
+  @@index([listingId])
 }

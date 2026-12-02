@@ -41,6 +41,14 @@
           "androidAppId": "ca-app-pub-3940256099942544~3347511713",
           "iosAppId": "ca-app-pub-3940256099942544~1458002511"
         }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Robi a besoin de vos photos pour l’annonce de vente de votre voiture.",
+          "cameraPermission": "Robi a besoin de l’appareil photo pour photographier votre voiture à vendre.",
+          "microphonePermission": false
+        }
       ]
     ],
     "scheme": "carai",

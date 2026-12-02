@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { lazy, Suspense, useState, type ComponentProps } from "react";
-import { Alert, Linking, View } from "react-native";
+import { Alert, Linking, Pressable, View } from "react-native";
 import { HistorySection } from "@/components/HistorySection";
 import { OilLogCard } from "@/components/OilLogCard";
 import { MaintenanceSection } from "@/components/MaintenanceSection";
@@ -11,10 +11,11 @@ import { RobotGuide } from "@/components/Robot";
 import { useRobi } from "@/components/RobiToast";
 import { NoCreditsCard, tokens, useRobiMood } from "@/components/Tokens";
 import { Appear, Button, Card, Pill, Row, Screen, ScrollTabs, SectionTitle, Skeleton, Steps, Txt } from "@/components/ui";
-import { t as tr, tp, type TKey } from "@/i18n";
+import { dirIcon, t as tr, tp, type TKey } from "@/i18n";
 import { isNoCredits } from "@/lib/api";
 import { useCredits } from "@/lib/credits";
-import { vehicleTitle } from "@/lib/format";
+import { tnd, vehicleTitle } from "@/lib/format";
+import { useListing } from "@/lib/listings";
 import { space, useTheme } from "@/lib/theme";
 import type { Car3D as Car3DComponent } from "@/components/Car3D";
 import type { Maintenance, OwnerHints, Vehicle } from "@/lib/types";
@@ -330,6 +331,42 @@ function Settings({ v, onDeleted, startOpen }: { v: Vehicle; onDeleted: () => vo
   );
 }
 
+/** "Vendre ma voiture": Robi estimates the price, compares, writes the ad. */
+function SellEntry({ vehicleId }: { vehicleId: string }) {
+  const t = useTheme();
+  const listing = useListing(vehicleId);
+  const l = listing.data;
+  const status =
+    l?.status === "PUBLISHED"
+      ? tr("sell.entry.onSale", { price: l.priceTnd ? tnd(l.priceTnd) : "" })
+      : l?.status === "SOLD"
+        ? tr("sell.entry.sold")
+        : l
+          ? tr("sell.entry.draft")
+          : null;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={[tr("sell.entry.title"), status ?? tr("sell.entry.text")].join(". ")}
+      onPress={() => router.push({ pathname: "/sell/[vehicleId]", params: { vehicleId } })}
+      style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}
+    >
+      <Card style={{ flexDirection: "row", alignItems: "center", gap: space.md, borderColor: l?.status === "PUBLISHED" ? t.success : t.primarySoft }}>
+        <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: l?.status === "PUBLISHED" ? t.successSoft : t.primarySoft, alignItems: "center", justifyContent: "center" }}>
+          <Ionicons name={l?.status === "PUBLISHED" ? "radio-button-on" : "pricetags"} size={22} color={l?.status === "PUBLISHED" ? t.success : t.primary} />
+        </View>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Txt variant="bodyStrong">{tr("sell.entry.title")}</Txt>
+          <Txt variant="caption" tone={l?.status === "PUBLISHED" ? "success" : "muted"}>
+            {status ?? tr("sell.entry.text")}
+          </Txt>
+        </View>
+        <Ionicons name={dirIcon("chevron-forward")} size={20} color={t.muted} />
+      </Card>
+    </Pressable>
+  );
+}
+
 function Dashboard({ id }: { id: string }) {
   const t = useTheme();
   const { data: v, isLoading, error, refetch } = useVehicle(id);
@@ -394,6 +431,8 @@ function Dashboard({ id }: { id: string }) {
           setTab("reglages");
         }}
       />
+
+      {v.status === "READY" ? <SellEntry vehicleId={v.id} /> : null}
 
       <ScrollTabs<Tab>
         value={tab}

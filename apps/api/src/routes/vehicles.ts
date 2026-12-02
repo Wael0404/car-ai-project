@@ -15,6 +15,7 @@ import { buildOilLog } from "../lib/oilLog.js";
 import { computeDue, parseRegistrationDate, parseServiceDate, type PlanItem } from "../lib/maintenance.js";
 import { ensureMaintenancePlan, maintenanceKey } from "../maintenanceJobs.js";
 import { getOrQueuePrices, type StoredOffer } from "../priceJobs.js";
+import { deleteListingPhotos } from "../saleJobs.js";
 import type { VehicleProfile } from "../agent/schema.js";
 import { validateVin } from "../lib/vin.js";
 import type { Prisma } from "../generated/prisma/client.js";
@@ -615,8 +616,11 @@ export async function vehicleRoutes(app: FastifyInstance) {
 
   app.delete("/vehicles/:id", async (req, reply) => {
     const { id } = IdParams.parse(req.params);
+    const listing = await prisma.carListing.findFirst({ where: { vehicleId: id, userId: req.user.sub }, select: { id: true } });
     const { count } = await prisma.vehicle.deleteMany({ where: { id, userId: req.user.sub } });
     if (count === 0) return reply.code(404).send({ error: "Véhicule introuvable." });
+    // Its sale listing went with it (cascade): remove the photo files too.
+    if (listing) await deleteListingPhotos(listing.id);
     return reply.code(204).send();
   });
 }

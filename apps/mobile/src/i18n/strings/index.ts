@@ -8,10 +8,11 @@ import * as credits from "./credits";
 import * as history from "./history";
 import * as parts from "./parts";
 import * as screens from "./screens";
+import * as sell from "./sell";
 import * as ui from "./ui";
 import * as vehicle from "./vehicle";
 
-export const FR = { ...common.fr, ...screens.fr, ...vehicle.fr, ...history.fr, ...parts.fr, ...ui.fr, ...credits.fr };
+export const FR = { ...common.fr, ...screens.fr, ...vehicle.fr, ...history.fr, ...parts.fr, ...ui.fr, ...credits.fr, ...sell.fr };
 export const AR: { [K in keyof typeof FR]: string } = {
   ...common.ar,
   ...screens.ar,
@@ -20,6 +21,7 @@ export const AR: { [K in keyof typeof FR]: string } = {
   ...parts.ar,
   ...ui.ar,
   ...credits.ar,
+  ...sell.ar,
 };
 
 export type TKey = keyof typeof FR;

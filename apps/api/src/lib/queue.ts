@@ -163,3 +163,31 @@ export async function enqueuePriceEnrichment(key: string): Promise<void> {
   if (previous && ((await previous.isFailed()) || (await previous.isCompleted()))) await previous.remove();
   await priceEnrichQueue.add("enrich", { key }, { jobId });
 }
+
+// --- Selling a car: price estimate and ad, one job per listing and step ---
+
+export const LISTING_QUEUE = "car-listing";
+
+export interface ListingJobData {
+  listingId: string;
+  task: "estimate" | "ad";
+  /** Language of the texts Robi writes for the owner. */
+  lang: "fr" | "ar";
+}
+
+export const listingQueue = new Queue<ListingJobData>(LISTING_QUEUE, {
+  connection: createQueueConnection(),
+  defaultJobOptions: {
+    attempts: 2,
+    backoff: { type: "exponential", delay: 20_000 },
+    removeOnComplete: { age: 24 * 3600, count: 10_000 },
+    removeOnFail: { age: 7 * 24 * 3600 },
+  },
+});
+
+export async function enqueueListingJob(data: ListingJobData): Promise<void> {
+  const jobId = `${data.task}-${data.listingId}`;
+  const previous = await listingQueue.getJob(jobId);
+  if (previous && ((await previous.isFailed()) || (await previous.isCompleted()))) await previous.remove();
+  await listingQueue.add(data.task, data, { jobId });
+}

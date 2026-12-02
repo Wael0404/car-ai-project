@@ -13,6 +13,7 @@ import { authRoutes } from "./routes/auth.js";
 import { catalogRoutes } from "./routes/catalog.js";
 import { creditRoutes } from "./routes/credits.js";
 import { garageRoutes } from "./routes/garages.js";
+import { listingRoutes } from "./routes/listings.js";
 import { vehicleRoutes } from "./routes/vehicles.js";
 
 declare module "@fastify/jwt" {
@@ -86,6 +87,7 @@ export async function buildApp() {
   await app.register(garageRoutes, { prefix: "/v1" });
   await app.register(catalogRoutes, { prefix: "/v1" });
   await app.register(creditRoutes, { prefix: "/v1" });
+  await app.register(listingRoutes, { prefix: "/v1" });
 
   return app;
 }

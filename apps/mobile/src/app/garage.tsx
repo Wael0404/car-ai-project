@@ -1,5 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
-import { Link, router } from "expo-router";
+import { Link, router, type Href } from "expo-router";
 import { useEffect, useState } from "react";
 import { Animated, Easing, FlatList, Image, Pressable, RefreshControl, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
@@ -125,6 +125,32 @@ const greeting = () => {
   return h >= 18 || h < 5 ? tr("screens.garage.goodEvening") : tr("screens.garage.goodMorning");
 };
 
+/** "Voitures à vendre": the cars the app's users put on sale. */
+function MarketEntry() {
+  const t = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${tr("market.entryTitle")}. ${tr("market.entryText")}`}
+      onPress={() => router.push("/market" as Href)}
+      style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}
+    >
+      <Card style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
+        <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: t.warningSoft, alignItems: "center", justifyContent: "center" }}>
+          <Ionicons name="storefront" size={22} color={t.warning} />
+        </View>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Txt variant="bodyStrong">{tr("market.entryTitle")}</Txt>
+          <Txt variant="caption" tone="muted">
+            {tr("market.entryText")}
+          </Txt>
+        </View>
+        <Ionicons name={dirIcon("chevron-forward")} size={20} color={t.muted} />
+      </Card>
+    </Pressable>
+  );
+}
+
 function GarageList() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
@@ -201,6 +227,7 @@ function GarageList() {
           contentContainerStyle={{ padding: space.lg, gap: space.lg, paddingBottom: 120 }}
           refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} tintColor={t.primary} />}
           ListHeaderComponent={guide}
+          ListFooterComponent={<MarketEntry />}
           renderItem={({ item, index }) => (
             <Appear index={index + 1}>
               <VehicleCard v={item} />
