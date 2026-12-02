@@ -1,5 +1,5 @@
 import Constants, { ExecutionEnvironment } from "expo-constants";
-import { Platform } from "react-native";
+import { Platform, TurboModuleRegistry } from "react-native";
 
 /**
  * Rewarded video ads (AdMob), watched to earn tokens.
@@ -11,8 +11,16 @@ import { Platform } from "react-native";
  * account named in `userId`.
  */
 
-/** False in Expo Go and on the web (no native ad SDK there). */
-export const nativeAdsAvailable = Platform.OS !== "web" && Constants.executionEnvironment !== ExecutionEnvironment.StoreClient;
+/**
+ * True only when the native ad SDK is really in this app (installed EAS
+ * build). Checked on the native module itself: Expo Go is not always
+ * reported as "storeClient", and requiring the library without its native
+ * part is a fatal error, even inside a try/catch.
+ */
+export const nativeAdsAvailable =
+  Platform.OS !== "web" &&
+  Constants.executionEnvironment !== ExecutionEnvironment.StoreClient &&
+  TurboModuleRegistry.get("RNGoogleMobileAdsModule") != null;
 
 /** Google's sample rewarded units: always show a test video, never pay. */
 const TEST_UNIT = Platform.OS === "ios" ? "ca-app-pub-3940256099942544/1712485313" : "ca-app-pub-3940256099942544/5224354917";
