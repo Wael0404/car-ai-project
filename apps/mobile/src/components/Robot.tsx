@@ -676,7 +676,7 @@ export function RobotGuide({
       <Animated.View
         style={[
           styles.bubble,
-          { backgroundColor: t.card, borderColor: t.border, shadowColor: t.shadow },
+          { backgroundColor: t.card, borderColor: t.border, borderBottomColor: t.edge },
           {
             opacity: pop,
             transform: [
@@ -729,22 +729,19 @@ const styles = StyleSheet.create({
   bubble: {
     flex: 1,
     borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 2,
+    borderBottomWidth: 4,
     padding: space.md,
     gap: 4,
-    shadowOpacity: 0.05,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 1,
   },
   tail: {
     position: "absolute",
-    start: -6,
-    top: 22,
-    width: 12,
-    height: 12,
+    start: -8,
+    top: 20,
+    width: 14,
+    height: 14,
     // Rotation is set while rendering (it depends on the language).
-    borderStartWidth: StyleSheet.hairlineWidth,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderStartWidth: 2,
+    borderBottomWidth: 2,
   },
 });

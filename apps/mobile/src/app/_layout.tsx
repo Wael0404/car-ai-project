@@ -1,3 +1,8 @@
+import {
+  BalooBhaijaan2_600SemiBold,
+  BalooBhaijaan2_700Bold,
+  BalooBhaijaan2_800ExtraBold,
+} from "@expo-google-fonts/baloo-bhaijaan-2";
 import { Cairo_400Regular, Cairo_500Medium, Cairo_600SemiBold, Cairo_700Bold, Cairo_800ExtraBold } from "@expo-google-fonts/cairo";
 import {
   Inter_400Regular,
@@ -17,11 +22,11 @@ import { LanguageProvider, useLanguage } from "@/components/LanguageProvider";
 import { RobiProvider } from "@/components/RobiToast";
 import { TokenBadge, TokenRewardHost } from "@/components/Tokens";
 import { ThemeProvider } from "@/components/ThemeProvider";
-import { Txt } from "@/components/ui";
+import { BackButton, Txt } from "@/components/ui";
 import { t as tr } from "@/i18n";
 import { ApiError } from "@/lib/api";
 import { AuthProvider } from "@/lib/auth";
-import { font, useColorMode, useTheme } from "@/lib/theme";
+import { gameFont, useColorMode, useTheme } from "@/lib/theme";
 
 function AppStack() {
   const t = useTheme();
@@ -36,12 +41,14 @@ function AppStack() {
         screenOptions={{
           headerStyle: { backgroundColor: t.bg },
           headerTintColor: t.text,
-          headerTitleStyle: { fontFamily: font.bold, fontSize: 17 },
+          headerTitleStyle: { fontFamily: gameFont.bold, fontSize: 20 },
           headerTitleAlign: isRTL ? "center" : undefined,
           headerBackButtonDisplayMode: "minimal",
           headerShadowVisible: false,
           contentStyle: { backgroundColor: t.bg },
           animation: isRTL ? "slide_from_left" : "slide_from_right",
+          // A round game button to go back (the system back gesture still works).
+          headerLeft: ({ canGoBack }) => (canGoBack ? <BackButton /> : null),
           // The token balance stays in view on every screen with a top bar.
           headerRight: () => <TokenBadge compact />,
         }}
@@ -92,6 +99,9 @@ function Root() {
     Cairo_600SemiBold,
     Cairo_700Bold,
     Cairo_800ExtraBold,
+    BalooBhaijaan2_600SemiBold,
+    BalooBhaijaan2_700Bold,
+    BalooBhaijaan2_800ExtraBold,
   });
   // Wait for the fonts (bundled, a few ms) to avoid a flash of the system font.
   if (!fontsLoaded && !fontError) return <View style={{ flex: 1, backgroundColor: t.bg }} />;

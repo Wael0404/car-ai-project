@@ -10,7 +10,7 @@ import { getLang, t as tr, tp, type TKey } from "@/i18n";
 import { ApiError } from "@/lib/api";
 import { dateLongFr, km as kmText, tnd } from "@/lib/format";
 import { pickCarPhoto, useDeletePhoto, useUploadPhoto } from "@/lib/listings";
-import { font, radius, space, type, useTheme } from "@/lib/theme";
+import { font, radius, space, type, useTheme, gameFont } from "@/lib/theme";
 import type { Comparable, Estimate, ListingPhoto, MarketCard, MarketListing, MyListing, PhotoSlot, PriceTag } from "@/lib/types";
 
 /* ---------------------------------- Data ---------------------------------- */
@@ -70,7 +70,7 @@ export function PriceTagBadge({ tag, large = false }: { tag: PriceTag; large?: b
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 4, alignSelf: "flex-start", paddingHorizontal: large ? 10 : 8, paddingVertical: large ? 4 : 2, borderRadius: radius.pill, backgroundColor: c.bg }}>
       <Ionicons name={c.icon} size={large ? 15 : 13} color={c.fg} />
-      <Text style={[large ? type.caption : type.micro, { color: c.fg, fontFamily: font.bold }]}>{tr(`sell.price.tag.${tag}` as TKey)}</Text>
+      <Text style={{ color: c.fg, fontFamily: gameFont.bold, fontSize: large ? 14 : 12, lineHeight: large ? 20 : 17 }}>{tr(`sell.price.tag.${tag}` as TKey)}</Text>
     </View>
   );
 }
@@ -130,7 +130,7 @@ export function PriceRangeChart({ estimate, price }: { estimate: Estimate; price
         <>
           {/* Typical price label above its mark, ends of the axis below. */}
           <View pointerEvents="none" style={{ position: "absolute", top: 4, left: Math.min(Math.max(0, x(estimate.typicalTnd) - 40), w - 80), width: 80, alignItems: "center" }}>
-            <Text style={[type.micro, { color: t.primary, fontFamily: font.bold }]}>{short(estimate.typicalTnd)}</Text>
+            <Text style={{ color: t.primary, fontFamily: gameFont.extrabold, fontSize: 12, lineHeight: 17 }}>{short(estimate.typicalTnd)}</Text>
           </View>
           <View style={{ flexDirection: "row", justifyContent: "space-between", marginTop: -space.md }}>
             <Text style={[type.micro, { color: t.muted }]}>{LRM + short(min)}</Text>
@@ -539,13 +539,13 @@ export function MarketCardView({ item, onPress }: { item: MarketCard; onPress: (
           {item.coverUrl ? <Image source={{ uri: item.coverUrl }} style={{ width: "100%", height: "100%" }} resizeMode="cover" /> : null}
           {item.priceTnd ? (
             <View style={{ position: "absolute", bottom: space.sm, start: space.sm, paddingHorizontal: 12, paddingVertical: 5, borderRadius: radius.pill, backgroundColor: "rgba(11,31,42,0.82)" }}>
-              <Text style={[type.bodyStrong, { color: "#FFFFFF", fontFamily: font.extrabold, fontVariant: ["tabular-nums"] }]}>{tnd(item.priceTnd)}</Text>
+              <Text style={{ color: "#FFFFFF", fontFamily: gameFont.extrabold, fontSize: 17, lineHeight: 24, fontVariant: ["tabular-nums"] }}>{tnd(item.priceTnd)}</Text>
             </View>
           ) : null}
           <View style={{ position: "absolute", top: space.sm, end: space.sm, flexDirection: "row", gap: 6 }}>
             {item.mine ? (
               <View style={{ paddingHorizontal: 8, paddingVertical: 2, borderRadius: radius.pill, backgroundColor: t.primary }}>
-                <Text style={[type.micro, { color: t.primaryText, fontFamily: font.bold }]}>{tr("market.mine")}</Text>
+                <Text style={{ color: t.primaryText, fontFamily: gameFont.bold, fontSize: 12, lineHeight: 17 }}>{tr("market.mine")}</Text>
               </View>
             ) : null}
             {item.priceTag ? <PriceTagBadge tag={item.priceTag} /> : null}
@@ -660,7 +660,7 @@ export function ListingDetailView({ data }: { data: MarketListing }) {
         </Card>
       ) : null}
 
-      <Card style={{ gap: space.sm, borderColor: data.service.count > 0 ? t.success : t.border }}>
+      <Card tone={data.service.count > 0 ? "success" : "default"} style={{ gap: space.sm }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
           <Ionicons name="book" size={18} color={data.service.count > 0 ? t.success : t.muted} />
           <Txt variant="heading" style={{ flex: 1 }}>

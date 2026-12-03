@@ -11,7 +11,7 @@ import { Card, Txt, type IconName } from "@/components/ui";
 import { t as tr, tp } from "@/i18n";
 import { cheapestAction, robiEnergy, useBalanceChange, useCredits, useEarnToken, type EarnOutcome, type RobiEnergy } from "@/lib/credits";
 import { useReduceMotion } from "@/lib/motion";
-import { font, radius, space, type, useColorMode, useTheme } from "@/lib/theme";
+import { gameFont, radius, space, type, useColorMode, useTheme } from "@/lib/theme";
 import type { Credits } from "@/lib/types";
 
 /** "6 jetons" / "6 نقاط". */
@@ -65,7 +65,7 @@ function DeltaChip({ delta }: { delta: number }) {
         transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }) }],
       }}
     >
-      <Text style={[type.micro, { color: "#FFFFFF", fontFamily: font.bold, fontVariant: ["tabular-nums"] }]}>{signed(delta)}</Text>
+      <Text style={{ color: "#FFFFFF", fontFamily: gameFont.extrabold, fontSize: 12, lineHeight: 17, fontVariant: ["tabular-nums"] }}>{signed(delta)}</Text>
     </Animated.View>
   );
 }
@@ -113,7 +113,8 @@ export function TokenBadge({ compact = false }: { compact?: boolean }) {
         paddingEnd: compact ? 10 : 14,
         borderRadius: radius.pill,
         backgroundColor: c.bg,
-        borderWidth: 1.5,
+        borderWidth: 2,
+        borderBottomWidth: 4,
         borderColor: c.border,
         opacity: pressed ? 0.75 : 1,
         transform: [{ scale: pressed ? 0.96 : 1 }],
@@ -122,7 +123,7 @@ export function TokenBadge({ compact = false }: { compact?: boolean }) {
       <RobiFace size={compact ? 26 : 32} mood={mood} />
       <Gem size={compact ? 16 : 18} />
       <Animated.View style={{ transform: [{ scale: bump }] }}>
-        <Text style={[type.bodyStrong, { color: c.text, fontFamily: font.extrabold, fontSize: compact ? 15 : 17, fontVariant: ["tabular-nums"] }]}>
+        <Text style={{ color: c.text, fontFamily: gameFont.extrabold, fontSize: compact ? 17 : 19, lineHeight: compact ? 24 : 27, fontVariant: ["tabular-nums"] }}>
           {data.balance}
         </Text>
       </Animated.View>
@@ -195,14 +196,14 @@ export function GameButton({
             ) : (
               <>
                 {icon ? <Ionicons name={icon} size={22} color={c.fg} /> : null}
-                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[type.bodyStrong, { color: c.fg, fontSize: 16, fontFamily: font.bold, flexShrink: 1 }]}>
+                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: c.fg, fontSize: 18, lineHeight: 26, fontFamily: gameFont.bold, flexShrink: 1 }}>
                   {label}
                 </Text>
                 {reward ? (
                   <View
                     style={{ flexDirection: "row", alignItems: "center", gap: 3, paddingStart: 8, paddingEnd: 6, paddingVertical: 2, borderRadius: radius.pill, backgroundColor: c.chip }}
                   >
-                    <Text style={[type.bodyStrong, { color: c.fg, fontSize: 14, fontFamily: font.bold }]}>{signed(reward)}</Text>
+                    <Text style={{ color: c.fg, fontSize: 15, lineHeight: 22, fontFamily: gameFont.extrabold }}>{signed(reward)}</Text>
                     <Gem size={15} />
                   </View>
                 ) : null}
@@ -392,13 +393,12 @@ export function EarnTokenButton({ onEarned, slots = false }: { onEarned?: (c: Cr
  * to recharge it. `robot={false}` when a Robi is already shown just above.
  */
 export function NoCreditsCard({ needed, onEarned, robot = true }: { needed: number; onEarned?: (c: Credits) => void; robot?: boolean }) {
-  const t = useTheme();
   const { data } = useCredits();
   const { mood } = useRobiMood(needed);
   const balance = data?.balance ?? 0;
   const title = !robot ? tr("credits.missing.title") : balance <= 0 ? tr("credits.robi.sleeping.title") : tr("credits.robi.tired.title");
   return (
-    <Card style={{ gap: space.md, borderColor: t.warning, borderWidth: 1.5 }}>
+    <Card tone="gold" style={{ gap: space.md }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
         {robot ? <Robot size={64} mood={mood} energy={needed > 0 ? Math.min(1, balance / needed) : 1} /> : null}
         <View style={{ flex: 1, gap: 2 }}>

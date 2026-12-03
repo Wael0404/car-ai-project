@@ -9,7 +9,7 @@ import { Card, SectionTitle, Skeleton, Txt, type IconName } from "@/components/u
 import { t as tr, tp, type TKey } from "@/i18n";
 import { useCredits, type RobiEnergy } from "@/lib/credits";
 import { dateLongFr } from "@/lib/format";
-import { font, radius, space, type, useTheme } from "@/lib/theme";
+import { gameFont, radius, space, type, useTheme } from "@/lib/theme";
 import type { Credits as CreditsData, CreditReason } from "@/lib/types";
 
 /** The game panel: always dark, like a game screen, in both themes. */
@@ -28,7 +28,7 @@ function EnergyCells({ balance, energy }: { balance: number; energy: RobiEnergy 
     <View style={{ alignSelf: "stretch", gap: 6, marginTop: space.sm }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
         <Text style={[type.label, { color: ON_PANEL_MUTED }]}>{tr("credits.energy.title")}</Text>
-        <Text style={[type.caption, { color: GLOW[energy], fontFamily: font.bold, fontVariant: ["tabular-nums"] }]}>
+        <Text style={{ color: GLOW[energy], fontFamily: gameFont.extrabold, fontSize: 14, lineHeight: 20, fontVariant: ["tabular-nums"] }}>
           {balance > CELLS ? `${CELLS}+` : `${lit} / ${CELLS}`}
         </Text>
       </View>

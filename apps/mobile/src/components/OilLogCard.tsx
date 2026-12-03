@@ -2,7 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useState } from "react";
 import { Alert, Pressable, View } from "react-native";
 import { DoneSheet } from "@/components/DoneSheet";
-import { Button, Card, Skeleton, Txt } from "@/components/ui";
+import { Button, Card, Skeleton, Txt, IconTile } from "@/components/ui";
 import { t as tr, tp } from "@/i18n";
 import { dateFr, dateLongFr, everyMonthsFr, km, monthsFr, tnd } from "@/lib/format";
 import { font, radius, space, useTheme } from "@/lib/theme";
@@ -284,9 +284,7 @@ function Header({ onAdd }: { onAdd?: () => void }) {
   const t = useTheme();
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
-      <View style={{ width: 40, height: 40, borderRadius: radius.md, backgroundColor: t.primarySoft, alignItems: "center", justifyContent: "center" }}>
-        <Ionicons name="water-outline" size={22} color={t.primary} />
-      </View>
+      <IconTile icon="water-outline" size={42} />
       <Txt variant="heading" accessibilityRole="header" style={{ flex: 1 }}>
         {tr("history.oil.title")}
       </Txt>

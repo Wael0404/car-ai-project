@@ -9,7 +9,7 @@ import { Button, Skeleton } from "@/components/ui";
 import { t as tr } from "@/i18n";
 import { ApiError } from "@/lib/api";
 import { useMarketListing } from "@/lib/listings";
-import { font, radius, space, type, useTheme } from "@/lib/theme";
+import { gameFont, radius, space, useTheme } from "@/lib/theme";
 
 /** WhatsApp green: the brand color buyers recognise; white text on it is readable (4.5:1). */
 const WHATSAPP = "#0F7A40";
@@ -33,7 +33,7 @@ function ContactButton({ label, icon, color, fg, onPress }: { label: string; ico
       })}
     >
       <Ionicons name={icon} size={20} color={fg} />
-      <Text style={[type.bodyStrong, { color: fg, fontFamily: font.bold, fontSize: 16 }]}>{label}</Text>
+      <Text style={{ color: fg, fontFamily: gameFont.bold, fontSize: 18, lineHeight: 26 }}>{label}</Text>
     </Pressable>
   );
 }

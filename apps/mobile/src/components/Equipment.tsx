@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { Card, Txt, type IconName } from "@/components/ui";
 import { t as tr, tp, type TKey } from "@/i18n";
-import { font, radius, space, type, useTheme } from "@/lib/theme";
+import { font, radius, space, type, useTheme, gameFont } from "@/lib/theme";
 import type { EquipmentKey, Gearbox } from "@/lib/types";
 
 /** What decides which options make sense for this car. */
@@ -213,7 +213,7 @@ export function EquipmentPicker({ car, value, onChange }: { car: CarTraits; valu
               </Txt>
               {ticked > 0 ? (
                 <View style={{ minWidth: 24, paddingHorizontal: 7, paddingVertical: 1, borderRadius: radius.pill, backgroundColor: t.primary, alignItems: "center" }}>
-                  <Text style={[type.micro, { color: t.primaryText, fontFamily: font.bold }]}>{ticked}</Text>
+                  <Text style={{ color: t.primaryText, fontFamily: gameFont.extrabold, fontSize: 12, lineHeight: 17 }}>{ticked}</Text>
                 </View>
               ) : null}
               <Ionicons name={isOpen ? "chevron-up" : "chevron-down"} size={18} color={t.muted} />

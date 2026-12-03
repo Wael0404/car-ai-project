@@ -304,7 +304,7 @@ function StepAd({ v, l, form, setForm }: { v: Vehicle; l: MyListing | null; form
       ) : null}
 
       {l?.photoTips.length && !pending ? (
-        <Card style={{ gap: space.sm, borderColor: t.primarySoft }}>
+        <Card tone="primary" style={{ gap: space.sm }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
             <Ionicons name="bulb-outline" size={18} color={t.primary} />
             <Txt variant="bodyStrong">{tr("sell.ad.tipsTitle")}</Txt>
@@ -462,7 +462,7 @@ function Manage({ v, l, onEdit }: { v: Vehicle; l: MyListing; onEdit: () => void
 
   return (
     <>
-      <Card style={{ gap: space.md, borderColor: onSale ? t.success : t.border }}>
+      <Card tone={onSale ? "success" : "default"} style={{ gap: space.md }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
           <Pill
             label={tr(onSale ? "sell.manage.onSale" : l.status === "SOLD" ? "sell.manage.sold" : "sell.manage.draft")}

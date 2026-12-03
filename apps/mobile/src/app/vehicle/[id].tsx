@@ -10,7 +10,7 @@ import { RequireAuth } from "@/components/RequireAuth";
 import { RobotGuide } from "@/components/Robot";
 import { useRobi } from "@/components/RobiToast";
 import { NoCreditsCard, tokens, useRobiMood } from "@/components/Tokens";
-import { Appear, Button, Card, Pill, Row, Screen, ScrollTabs, SectionTitle, Skeleton, Steps, Txt } from "@/components/ui";
+import { Appear, Button, Card, Pill, Row, Screen, ScrollTabs, SectionTitle, Skeleton, Steps, Txt, IconTile, sunk } from "@/components/ui";
 import { dirIcon, t as tr, tp, type TKey } from "@/i18n";
 import { isNoCredits } from "@/lib/api";
 import { useCredits } from "@/lib/credits";
@@ -168,14 +168,13 @@ function Guide({ v, m, onFix }: { v: Vehicle; m: Maintenance | undefined; onFix:
 }
 
 function Specs({ v }: { v: Vehicle }) {
-  const t = useTheme();
   const p = v.profile!;
   const e = p.engine;
   const check = p.ownerDataCheck;
   return (
     <View style={{ gap: space.lg }}>
       {check?.status === "conflict" && (
-        <Card style={{ borderColor: t.danger, borderWidth: 1 }}>
+        <Card tone="danger">
           <Txt variant="bodyStrong" tone="danger">
             {tr("vehicle.specs.conflictTitle")}
           </Txt>
@@ -349,20 +348,19 @@ function SellEntry({ vehicleId }: { vehicleId: string }) {
       accessibilityRole="button"
       accessibilityLabel={[tr("sell.entry.title"), status ?? tr("sell.entry.text")].join(". ")}
       onPress={() => router.push({ pathname: "/sell/[vehicleId]", params: { vehicleId } })}
-      style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}
     >
-      <Card style={{ flexDirection: "row", alignItems: "center", gap: space.md, borderColor: l?.status === "PUBLISHED" ? t.success : t.primarySoft }}>
-        <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: l?.status === "PUBLISHED" ? t.successSoft : t.primarySoft, alignItems: "center", justifyContent: "center" }}>
-          <Ionicons name={l?.status === "PUBLISHED" ? "radio-button-on" : "pricetags"} size={22} color={l?.status === "PUBLISHED" ? t.success : t.primary} />
-        </View>
-        <View style={{ flex: 1, gap: 2 }}>
-          <Txt variant="bodyStrong">{tr("sell.entry.title")}</Txt>
-          <Txt variant="caption" tone={l?.status === "PUBLISHED" ? "success" : "muted"}>
-            {status ?? tr("sell.entry.text")}
-          </Txt>
-        </View>
-        <Ionicons name={dirIcon("chevron-forward")} size={20} color={t.muted} />
-      </Card>
+      {({ pressed }) => (
+        <Card tone={l?.status === "PUBLISHED" ? "success" : "primary"} style={[{ flexDirection: "row", alignItems: "center", gap: space.md }, sunk(pressed)]}>
+          <IconTile icon={l?.status === "PUBLISHED" ? "radio-button-on" : "pricetags"} tone={l?.status === "PUBLISHED" ? "success" : "card"} size={48} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <Txt variant="heading">{tr("sell.entry.title")}</Txt>
+            <Txt variant="caption" tone={l?.status === "PUBLISHED" ? "success" : "muted"}>
+              {status ?? tr("sell.entry.text")}
+            </Txt>
+          </View>
+          <Ionicons name={dirIcon("chevron-forward")} size={22} color={l?.status === "PUBLISHED" ? t.success : t.primary} />
+        </Card>
+      )}
     </Pressable>
   );
 }

@@ -5,10 +5,10 @@ import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { DoneSheet } from "@/components/DoneSheet";
 import { RobotGuide } from "@/components/Robot";
-import { Appear, Button, Card, Field, Pill, SectionTitle, Skeleton, Txt, type IconName } from "@/components/ui";
+import { Appear, Button, Card, Field, Pill, SectionTitle, Skeleton, Txt, type IconName, IconTile } from "@/components/ui";
 import { dirIcon, t as tr, tp, type TKey } from "@/i18n";
 import { dateFr, km } from "@/lib/format";
-import { font, radius, space, useTheme } from "@/lib/theme";
+import { font, space, useTheme } from "@/lib/theme";
 import type { Maintenance, MaintenanceItem } from "@/lib/types";
 import { useUpdateVehicle } from "@/lib/vehicles";
 import { useRobi } from "@/components/RobiToast";
@@ -98,7 +98,6 @@ function ItemCard({ item, vehicleId, mileageKm }: { item: MaintenanceItem; vehic
   const t = useTheme();
   const [asking, setAsking] = useState(false);
   const tone = item.status === "overdue" ? t.danger : item.status === "soon" ? t.warning : t.success;
-  const soft = item.status === "overdue" ? t.dangerSoft : item.status === "soon" ? t.warningSoft : t.successSoft;
 
   return (
     <Card style={{ gap: space.md }}>
@@ -108,9 +107,7 @@ function ItemCard({ item, vehicleId, mileageKm }: { item: MaintenanceItem; vehic
         onPress={() => openItem(vehicleId, item.id)}
         style={{ flexDirection: "row", gap: space.md }}
       >
-        <View style={{ width: 44, height: 44, borderRadius: radius.md, backgroundColor: soft, alignItems: "center", justifyContent: "center" }}>
-          <Ionicons name={CATEGORY_ICON[item.category] ?? "build-outline"} size={22} color={tone} />
-        </View>
+        <IconTile icon={CATEGORY_ICON[item.category] ?? "build-outline"} tone={item.status === "overdue" ? "danger" : item.status === "soon" ? "gold" : "success"} size={46} />
         <View style={{ flex: 1, gap: 2 }}>
           <Txt variant="bodyStrong">{item.name}</Txt>
           <Txt variant="caption" style={{ color: tone }}>
@@ -144,7 +141,6 @@ function ItemCard({ item, vehicleId, mileageKm }: { item: MaintenanceItem; vehic
 }
 
 function MileageCard({ vehicleId, mileageKm }: { vehicleId: string; mileageKm: number | null }) {
-  const t = useTheme();
   const update = useUpdateVehicle(vehicleId);
   const robi = useRobi();
   const [editing, setEditing] = useState(mileageKm === null);
@@ -155,9 +151,7 @@ function MileageCard({ vehicleId, mileageKm }: { vehicleId: string; mileageKm: n
   if (!editing && mileageKm !== null) {
     return (
       <Card style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
-        <View style={{ width: 44, height: 44, borderRadius: radius.md, backgroundColor: t.primarySoft, alignItems: "center", justifyContent: "center" }}>
-          <Ionicons name="speedometer-outline" size={22} color={t.primary} />
-        </View>
+        <IconTile icon="speedometer-outline" size={46} />
         <View style={{ flex: 1 }}>
           <Txt variant="caption" tone="muted">
             {tr("vehicle.mileage.label")}

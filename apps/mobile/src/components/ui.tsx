@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import { router } from "expo-router";
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import {
   ActivityIndicator,
@@ -21,7 +22,7 @@ import {
 import { Gem } from "@/components/Gem";
 import { t as tr, tp, isRTL } from "@/i18n";
 import { useReduceMotion } from "@/lib/motion";
-import { radius, space, type, useTheme } from "@/lib/theme";
+import { edge, gameFont, radius, space, type, useTheme, type Theme } from "@/lib/theme";
 
 export type IconName = ComponentProps<typeof Ionicons>["name"];
 
@@ -85,27 +86,54 @@ export function Screen({
   );
 }
 
-export function Card({ children, style, padded = true }: { children: ReactNode; style?: StyleProp<ViewStyle>; padded?: boolean }) {
+/** Panel colors by tone: face, outline, bottom edge. */
+function panelColors(t: Theme, tone: PanelTone) {
+  return {
+    default: { bg: t.card, border: t.border, edge: t.edge },
+    primary: { bg: t.primarySoft, border: t.primarySoftEdge, edge: t.primarySoftEdge },
+    gold: { bg: t.warningSoft, border: t.warningSoftEdge, edge: t.warningSoftEdge },
+    success: { bg: t.successSoft, border: t.successSoftEdge, edge: t.successSoftEdge },
+    danger: { bg: t.dangerSoft, border: t.dangerSoftEdge, edge: t.dangerSoftEdge },
+  }[tone];
+}
+export type PanelTone = "default" | "primary" | "gold" | "success" | "danger";
+
+/** A game panel: thick outline and a solid bottom edge, like a tile you could press. */
+export function Card({
+  children,
+  style,
+  padded = true,
+  tone = "default",
+}: {
+  children: ReactNode;
+  style?: StyleProp<ViewStyle>;
+  padded?: boolean;
+  /** Tinted panel (Robi's tip, a reward, a warning...). */
+  tone?: PanelTone;
+}) {
   const t = useTheme();
+  const c = panelColors(t, tone);
   return (
-    <View
-      style={[
-        styles.card,
-        { backgroundColor: t.card, borderColor: t.border, shadowColor: t.shadow, padding: padded ? space.lg : 0 },
-        style,
-      ]}
-    >
+    <View style={[styles.card, { backgroundColor: c.bg, borderColor: c.border, borderBottomColor: c.edge, padding: padded ? space.lg : 0 }, style]}>
       {children}
     </View>
   );
 }
 
+/** Style of a pressed panel: it sinks onto its edge (same total height, nothing below moves). */
+export const sunk = (pressed: boolean): ViewStyle | undefined => (pressed ? { borderBottomWidth: 2, marginTop: edge.panel - 2 } : undefined);
+
+/** Section header: a small colored marker and the title in the game font. */
 export function SectionTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
+  const t = useTheme();
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: space.sm }}>
-      <Txt variant="label" tone="muted">
-        {children}
-      </Txt>
+    <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: space.sm, gap: space.sm }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexShrink: 1 }}>
+        <View style={{ width: 6, height: 18, borderRadius: 3, backgroundColor: t.primary }} />
+        <Txt variant="label" style={{ flexShrink: 1 }}>
+          {children}
+        </Txt>
+      </View>
       {action}
     </View>
   );
@@ -134,85 +162,159 @@ export function Button({
   cost?: number;
 }) {
   const t = useTheme();
-  const inactive = disabled || loading;
+  const inactive = !!(disabled || loading);
   const palette = {
-    primary: { bg: t.primary, fg: t.primaryText, border: t.primary },
-    secondary: { bg: t.primarySoft, fg: t.primary, border: t.primarySoft },
-    ghost: { bg: "transparent", fg: t.primary, border: t.border },
-    danger: { bg: "transparent", fg: t.danger, border: t.border },
+    primary: { face: t.primary, fg: t.primaryText, border: t.primary, edge: t.primaryEdge, shine: true },
+    secondary: { face: t.primarySoft, fg: t.primary, border: t.primarySoftEdge, edge: t.primarySoftEdge, shine: false },
+    ghost: { face: t.card, fg: t.primary, border: t.border, edge: t.edge, shine: false },
+    danger: { face: t.card, fg: t.danger, border: t.dangerSoftEdge, edge: t.dangerSoftEdge, shine: false },
   }[variant];
+  const lg = size === "lg";
+  const depth = lg ? edge.button : 4;
 
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={cost ? `${label}, ${tp("credits.count", cost)}` : label}
-      accessibilityState={{ disabled: !!inactive, busy: !!loading }}
+      accessibilityState={{ disabled: inactive, busy: !!loading }}
       disabled={inactive}
       onPress={() => {
-        void Haptics.selectionAsync().catch(() => {});
+        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
         onPress();
       }}
-      style={({ pressed }) => [
-        styles.button,
-        {
-          minHeight: size === "lg" ? 54 : 44,
-          backgroundColor: palette.bg,
-          borderColor: palette.border,
-          opacity: inactive ? 0.45 : pressed ? 0.85 : 1,
-          transform: [{ scale: pressed ? 0.98 : 1 }],
-        },
-      ]}
+      style={{ opacity: inactive ? 0.5 : 1 }}
     >
-      {loading ? (
-        <ActivityIndicator color={palette.fg} />
-      ) : (
-        <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-          {icon ? <Ionicons name={icon} size={size === "lg" ? 20 : 18} color={palette.fg} /> : null}
-          <Text
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            minimumFontScale={0.8}
-            style={[type.bodyStrong, { color: palette.fg, fontSize: size === "lg" ? 16 : 15, flexShrink: 1 }]}
+      {({ pressed }) => (
+        // The solid edge under the face makes the button look 3D; it sinks when pressed.
+        <View style={{ borderRadius: radius.lg, backgroundColor: palette.edge, paddingBottom: pressed ? 1 : depth, marginTop: pressed ? depth - 1 : 0 }}>
+          <View
+            style={[
+              styles.buttonFace,
+              { minHeight: lg ? 52 : 42, backgroundColor: palette.face, borderColor: palette.border, paddingHorizontal: lg ? space.lg : space.md },
+            ]}
           >
-            {label}
-          </Text>
-          {cost ? (
-            <View
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 3,
-                paddingStart: 6,
-                paddingEnd: 8,
-                paddingVertical: 2,
-                borderRadius: radius.pill,
-                backgroundColor: variant === "primary" ? "rgba(0,0,0,0.2)" : t.warningSoft,
-              }}
-            >
-              <Gem size={14} />
-              <Text style={[type.bodyStrong, { fontSize: 14, color: variant === "primary" ? palette.fg : t.warning, fontVariant: ["tabular-nums"] }]}>
-                {cost}
-              </Text>
-            </View>
-          ) : null}
+            {palette.shine ? <View pointerEvents="none" style={styles.shine} /> : null}
+            {loading ? (
+              <ActivityIndicator color={palette.fg} />
+            ) : (
+              <>
+                {icon ? <Ionicons name={icon} size={lg ? 22 : 19} color={palette.fg} /> : null}
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.8}
+                  style={{ fontFamily: gameFont.bold, color: palette.fg, fontSize: lg ? 18 : 16, lineHeight: lg ? 26 : 23, flexShrink: 1 }}
+                >
+                  {label}
+                </Text>
+                {cost ? (
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 3,
+                      paddingStart: 6,
+                      paddingEnd: 8,
+                      borderRadius: radius.pill,
+                      backgroundColor: variant === "primary" ? "rgba(0,0,0,0.22)" : t.warningSoft,
+                      borderWidth: variant === "primary" ? 0 : 1.5,
+                      borderColor: t.warningSoftEdge,
+                    }}
+                  >
+                    <Gem size={15} />
+                    <Text style={{ fontFamily: gameFont.extrabold, fontSize: 15, lineHeight: 22, color: variant === "primary" ? palette.fg : t.warning, fontVariant: ["tabular-nums"] }}>
+                      {cost}
+                    </Text>
+                  </View>
+                ) : null}
+              </>
+            )}
+          </View>
         </View>
       )}
     </Pressable>
   );
 }
 
+/** A round game button with an icon (settings, close...): sinks when pressed. */
 export function IconButton({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
+  const t = useTheme();
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} hitSlop={8} onPress={onPress}>
+      {({ pressed }) => (
+        <View style={{ borderRadius: radius.pill, backgroundColor: t.edge, paddingBottom: pressed ? 1 : edge.small + 1, marginTop: pressed ? edge.small : 0 }}>
+          <View style={[styles.iconButton, { backgroundColor: t.card, borderColor: t.border }]}>
+            <Ionicons name={icon} size={21} color={t.text} />
+          </View>
+        </View>
+      )}
+    </Pressable>
+  );
+}
+
+/**
+ * Back button of the top bar, game style: a small round raised button. The
+ * arrow points left in both languages, like the system one it replaces (the
+ * top bar keeps it on the left).
+ */
+export function BackButton() {
   const t = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
-      hitSlop={8}
-      onPress={onPress}
-      style={({ pressed }) => [styles.iconButton, { backgroundColor: t.surface2, opacity: pressed ? 0.7 : 1 }]}
+      accessibilityLabel={tr("ui.back")}
+      hitSlop={10}
+      onPress={() => {
+        if (router.canGoBack()) router.back();
+      }}
+      style={{ marginEnd: space.sm }}
     >
-      <Ionicons name={icon} size={20} color={t.text} />
+      {({ pressed }) => (
+        <View style={{ borderRadius: radius.pill, backgroundColor: t.edge, paddingBottom: pressed ? 1 : edge.small, marginTop: pressed ? edge.small - 1 : 0 }}>
+          <View style={{ width: 38, height: 38, borderRadius: radius.pill, borderWidth: 2, borderColor: t.border, backgroundColor: t.card, alignItems: "center", justifyContent: "center" }}>
+            <Ionicons name="arrow-back" size={21} color={t.text} />
+          </View>
+        </View>
+      )}
     </Pressable>
+  );
+}
+
+/** Tile colors: soft face, edge, icon color. */
+function tileColors(t: Theme, tone: TileTone) {
+  return {
+    primary: { bg: t.primarySoft, edge: t.primarySoftEdge, fg: t.primary },
+    gold: { bg: t.warningSoft, edge: t.warningSoftEdge, fg: t.warning },
+    success: { bg: t.successSoft, edge: t.successSoftEdge, fg: t.success },
+    danger: { bg: t.dangerSoft, edge: t.dangerSoftEdge, fg: t.danger },
+    neutral: { bg: t.surface2, edge: t.border, fg: t.muted },
+    card: { bg: t.card, edge: t.border, fg: t.primary },
+  }[tone];
+}
+export type TileTone = "primary" | "gold" | "success" | "danger" | "neutral" | "card";
+
+/** An icon on a small raised tile, like a game item slot (decorative: hidden from screen readers). */
+export function IconTile({ icon, tone = "primary", size = 44 }: { icon: IconName; tone?: TileTone; size?: number }) {
+  const t = useTheme();
+  const c = tileColors(t, tone);
+  return (
+    <View
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={{
+        width: size,
+        height: size,
+        borderRadius: Math.round(size * 0.3),
+        backgroundColor: c.bg,
+        borderWidth: 2,
+        borderColor: c.edge,
+        borderBottomWidth: edge.small + 1,
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      <Ionicons name={icon} size={Math.round(size * 0.48)} color={c.fg} />
+    </View>
   );
 }
 
@@ -230,10 +332,8 @@ export function Field({
   const borderColor = error ? t.danger : focused ? t.primary : t.inputBorder;
   return (
     <View style={{ gap: 6 }}>
-      <Txt variant="caption" style={{ fontFamily: type.bodyStrong.fontFamily }}>
-        {label}
-      </Txt>
-      <View style={[styles.input, { borderColor, backgroundColor: t.card, borderWidth: focused || error ? 2 : 1 }]}>
+      <Txt style={{ fontFamily: gameFont.semibold, fontSize: 15, lineHeight: 22 }}>{label}</Txt>
+      <View style={[styles.input, { borderColor, backgroundColor: t.card, borderBottomWidth: focused || error ? 4 : 3 }]}>
         {icon ? <Ionicons name={icon} size={20} color={focused ? t.primary : t.muted} /> : null}
         <TextInput
           placeholderTextColor={t.muted}
@@ -271,16 +371,16 @@ export function Field({
 export function Pill({ label, tone = "neutral", icon }: { label: string; tone?: "neutral" | "primary" | "success" | "warning" | "danger"; icon?: IconName }) {
   const t = useTheme();
   const c = {
-    neutral: { bg: t.surface2, fg: t.muted },
-    primary: { bg: t.primarySoft, fg: t.primary },
-    success: { bg: t.successSoft, fg: t.success },
-    warning: { bg: t.warningSoft, fg: t.warning },
-    danger: { bg: t.dangerSoft, fg: t.danger },
+    neutral: { bg: t.surface2, fg: t.muted, border: t.border },
+    primary: { bg: t.primarySoft, fg: t.primary, border: t.primarySoftEdge },
+    success: { bg: t.successSoft, fg: t.success, border: t.successSoftEdge },
+    warning: { bg: t.warningSoft, fg: t.warning, border: t.warningSoftEdge },
+    danger: { bg: t.dangerSoft, fg: t.danger, border: t.dangerSoftEdge },
   }[tone];
   return (
-    <View style={[styles.pill, { backgroundColor: c.bg }]}>
-      {icon ? <Ionicons name={icon} size={13} color={c.fg} /> : null}
-      <Text style={[type.caption, { color: c.fg, fontFamily: type.bodyStrong.fontFamily, fontSize: 12 }]}>{label}</Text>
+    <View style={[styles.pill, { backgroundColor: c.bg, borderColor: c.border }]}>
+      {icon ? <Ionicons name={icon} size={14} color={c.fg} /> : null}
+      <Text style={{ color: c.fg, fontFamily: gameFont.bold, fontSize: 13, lineHeight: 19 }}>{label}</Text>
     </View>
   );
 }
@@ -312,7 +412,7 @@ export function Segmented<T extends string>({
 }) {
   const t = useTheme();
   return (
-    <View style={[styles.segmented, { backgroundColor: t.surface2 }]} accessibilityRole="tablist">
+    <View style={[styles.segmented, { backgroundColor: t.surface2, borderColor: t.border }]} accessibilityRole="tablist">
       {options.map((o) => {
         const active = o.value === value;
         return (
@@ -324,14 +424,14 @@ export function Segmented<T extends string>({
               void Haptics.selectionAsync().catch(() => {});
               onChange(o.value);
             }}
-            style={[styles.segment, active && { backgroundColor: t.card, shadowColor: t.shadow, ...styles.segmentActive }]}
+            style={[styles.segment, active && { backgroundColor: t.card, borderColor: t.primary, borderBottomColor: t.primaryEdge, ...styles.segmentActive }]}
           >
-            {o.icon ? <Ionicons name={o.icon} size={16} color={active ? t.primary : t.muted} /> : null}
+            {o.icon ? <Ionicons name={o.icon} size={17} color={active ? t.primary : t.muted} /> : null}
             <Text
               numberOfLines={1}
               adjustsFontSizeToFit
               minimumFontScale={0.8}
-              style={[type.caption, { color: active ? t.text : t.muted, fontFamily: type.bodyStrong.fontFamily }]}
+              style={{ color: active ? t.primary : t.muted, fontFamily: gameFont.bold, fontSize: 15, lineHeight: 22 }}
             >
               {o.label}
             </Text>
@@ -374,7 +474,7 @@ export function ScrollTabs<T extends string>({
       onLayout={(e) => setViewWidth(e.nativeEvent.layout.width)}
       accessibilityRole="tablist"
       style={{ marginHorizontal: -space.lg, flexGrow: 0 }}
-      contentContainerStyle={{ paddingHorizontal: space.lg, gap: space.sm }}
+      contentContainerStyle={{ paddingHorizontal: space.lg, gap: space.sm, alignItems: "flex-start", paddingVertical: 2 }}
     >
       {options.map((o) => {
         const active = o.value === value;
@@ -392,16 +492,19 @@ export function ScrollTabs<T extends string>({
               flexDirection: "row",
               alignItems: "center",
               gap: 6,
-              minHeight: 44,
+              minHeight: 46,
               paddingHorizontal: space.lg,
               borderRadius: radius.pill,
-              backgroundColor: active ? t.primary : pressed ? t.border : t.surface2,
+              borderWidth: 2,
+              borderBottomWidth: pressed ? 2 : edge.small + 1,
+              marginTop: pressed ? edge.small - 1 : 0,
+              backgroundColor: active ? t.primary : t.card,
+              borderColor: active ? t.primaryEdge : t.border,
+              borderBottomColor: active ? t.primaryEdge : t.edge,
             })}
           >
-            {o.icon ? <Ionicons name={o.icon} size={17} color={active ? t.primaryText : t.muted} /> : null}
-            <Text style={[type.caption, { color: active ? t.primaryText : t.text, fontFamily: type.bodyStrong.fontFamily, fontSize: 14 }]}>
-              {o.label}
-            </Text>
+            {o.icon ? <Ionicons name={o.icon} size={18} color={active ? t.primaryText : t.muted} /> : null}
+            <Text style={{ color: active ? t.primaryText : t.text, fontFamily: gameFont.bold, fontSize: 15, lineHeight: 22 }}>{o.label}</Text>
           </Pressable>
         );
       })}
@@ -499,13 +602,14 @@ function StepRow({ label, state }: { label: string; state: StepState }) {
             styles.stepDot,
             {
               backgroundColor: state === "done" ? t.success : state === "active" ? t.primarySoft : t.surface2,
-              borderColor: state === "active" ? t.primary : "transparent",
+              borderColor: state === "done" ? t.successEdge : state === "active" ? t.primary : t.border,
+              borderBottomWidth: 3,
               transform: state === "done" ? [{ scale: pop }] : [],
             },
           ]}
         >
           {state === "done" ? (
-            <Ionicons name="checkmark" size={14} color="#fff" />
+            <Ionicons name="checkmark" size={15} color={t.onStatus} />
           ) : state === "active" ? (
             <ActivityIndicator size="small" color={t.primary} />
           ) : null}
@@ -569,44 +673,48 @@ export function Appear({ index = 0, children, style }: { index?: number; childre
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: radius.xl,
+    borderWidth: 2,
+    borderBottomWidth: edge.panel,
     gap: space.md,
-    shadowOpacity: 0.06,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 2,
   },
-  button: {
-    borderRadius: radius.md,
-    borderWidth: 1,
+  buttonFace: {
+    borderRadius: radius.lg,
+    borderWidth: 2,
+    flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: space.lg,
+    gap: space.sm,
+    overflow: "hidden",
   },
-  iconButton: { width: 44, height: 44, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
-  input: { flexDirection: "row", alignItems: "center", gap: space.sm, borderRadius: radius.md, paddingHorizontal: 14 },
+  /** Light reflection at the top of a colored button. */
+  shine: { position: "absolute", top: 4, start: 18, end: 18, height: 6, borderRadius: 3, backgroundColor: "rgba(255,255,255,0.22)" },
+  iconButton: { width: 44, height: 44, borderRadius: radius.pill, borderWidth: 2, alignItems: "center", justifyContent: "center" },
+  input: { flexDirection: "row", alignItems: "center", gap: space.sm, borderRadius: radius.lg, borderWidth: 2, paddingHorizontal: 14 },
   pill: {
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
     alignSelf: "flex-start",
     borderRadius: radius.pill,
+    borderWidth: 1.5,
     paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingVertical: 1,
   },
   row: { flexDirection: "row", paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, gap: space.md },
-  segmented: { flexDirection: "row", borderRadius: radius.md, padding: 4, gap: 4 },
+  segmented: { flexDirection: "row", borderRadius: radius.lg, borderWidth: 2, padding: 4, gap: 4 },
   segment: {
     flex: 1,
     minHeight: 48,
     paddingHorizontal: 2,
-    borderRadius: radius.sm,
+    borderRadius: radius.md,
+    borderWidth: 2,
+    borderColor: "transparent",
     flexDirection: "row",
     gap: 6,
     alignItems: "center",
     justifyContent: "center",
   },
-  segmentActive: { shadowOpacity: 0.08, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 1 },
+  segmentActive: { borderBottomWidth: 4 },
   stepDot: { width: 26, height: 26, borderRadius: 13, borderWidth: 2, alignItems: "center", justifyContent: "center" },
 });

@@ -40,6 +40,7 @@ export const fr = {
   "ui.vin.length": "{n}/17 caractères",
 
   // Network
+  "ui.back": "Retour",
   "ui.api.networkError": "Pas de connexion au serveur. Vérifiez votre connexion et réessayez.",
   "ui.api.timeout": "Le serveur ne répond pas (connexion lente). Réessayez.",
   "ui.api.serverError": "Le serveur a rencontré un problème. Réessayez.",
@@ -80,6 +81,7 @@ export const ar: { [K in keyof typeof fr]: string } = {
   "ui.vin.lettersDigitsOnly": "حروف وأرقام فقط.",
   "ui.vin.length": "{n}/17 رمزاً",
 
+  "ui.back": "رجوع",
   "ui.api.networkError": "لا يوجد اتصال بالخادم. تحقّق من اتصالك وأعد المحاولة.",
   "ui.api.timeout": "الخادم لا يستجيب (اتصال بطيء). أعد المحاولة.",
   "ui.api.serverError": "حدث خلل في الخادم. أعد المحاولة.",

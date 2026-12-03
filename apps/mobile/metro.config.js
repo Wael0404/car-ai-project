@@ -24,12 +24,24 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
 //    through the tunnel (7.9 MB instead of 1.4 MB) and Cloudflare only
 //    compresses it on the other side, which takes over 30 s on a home
 //    connection: Expo Go gives up and shows "Something went wrong".
+//  - the fonts (about 2 MB of .ttf files) are not compressed by Metro at
+//    all: they are gzipped here (about half the size).
 // Only requests that come through Cloudflare (cf-ray header) are changed;
 // on the local network nothing changes.
+let gzip = null;
+try {
+  gzip = require("compression")();
+} catch {
+  // Not installed: the files are sent as they are.
+}
 const previousEnhance = config.server.enhanceMiddleware;
 config.server.enhanceMiddleware = (middleware, server) => {
   const inner = previousEnhance ? previousEnhance(middleware, server) : middleware;
   return (req, res, next) => {
+    if (gzip && req.headers["cf-ray"] && req.url.startsWith("/assets/")) {
+      req.headers["accept-encoding"] = "gzip";
+      return gzip(req, res, () => inner(req, res, next));
+    }
     if (req.headers["cf-ray"] && req.url.includes(".bundle")) {
       if (String(req.headers.accept ?? "").includes("multipart/mixed")) req.headers.accept = "application/javascript, */*";
       req.headers["accept-encoding"] = "gzip";

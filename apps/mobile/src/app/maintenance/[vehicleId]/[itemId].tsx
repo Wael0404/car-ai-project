@@ -8,7 +8,7 @@ import { PartOffers } from "@/components/PartOffers";
 import { RequireAuth } from "@/components/RequireAuth";
 import { RobotGuide } from "@/components/Robot";
 import { NoCreditsCard, tokens, useRobiMood } from "@/components/Tokens";
-import { Button, Card, Pill, Screen, SectionTitle, Skeleton, Steps, Txt, type IconName } from "@/components/ui";
+import { Button, Card, Pill, Screen, SectionTitle, Skeleton, Steps, Txt, type IconName, IconTile } from "@/components/ui";
 import { t as tr } from "@/i18n";
 import { isNoCredits } from "@/lib/api";
 import { useCredits } from "@/lib/credits";
@@ -34,7 +34,6 @@ const GARAGE_QUERY: Record<string, string> = {
 const mapsSearchUrl = (query: string) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
 
 function Offers({ data, icon }: { data: PartPrices; icon: IconName }) {
-  const t = useTheme();
   if (data.status === "PENDING") {
     return (
       <View style={{ gap: space.md }}>
@@ -63,9 +62,7 @@ function Offers({ data, icon }: { data: PartPrices; icon: IconName }) {
 
       {data.labor && (data.labor.minTnd !== null || data.labor.maxTnd !== null) && (
         <Card style={{ flexDirection: "row", gap: space.md, alignItems: "flex-start" }}>
-          <View style={{ width: 40, height: 40, borderRadius: radius.md, backgroundColor: t.primarySoft, alignItems: "center", justifyContent: "center" }}>
-            <Ionicons name="hand-left-outline" size={20} color={t.primary} />
-          </View>
+          <IconTile icon="hand-left-outline" size={42} />
           <View style={{ flex: 1, gap: 2 }}>
             <Txt variant="caption" tone="muted">
               {tr("parts.labor.title")}

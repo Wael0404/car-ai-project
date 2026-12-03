@@ -5,10 +5,10 @@ import { FlatList, Pressable, ScrollView, View, useWindowDimensions } from "reac
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLanguage } from "@/components/LanguageProvider";
 import { Robot, type RobotMood } from "@/components/Robot";
-import { Button, Txt, type IconName } from "@/components/ui";
+import { Button, Txt, type IconName, IconTile } from "@/components/ui";
 import { t as tr, dirIcon, getLang, type TKey } from "@/i18n";
 import { markWelcomeSeen } from "@/lib/onboarding";
-import { radius, space, useTheme } from "@/lib/theme";
+import { space, useTheme } from "@/lib/theme";
 
 // Text keys, translated while rendering (the language can change on this screen).
 const SLIDES: Array<{ mood: RobotMood; title: TKey; text: TKey; points: Array<{ icon: IconName; text: TKey }> }> = [
@@ -109,9 +109,7 @@ export default function Welcome() {
             <View style={{ gap: space.md }}>
               {item.points.map((p) => (
                 <View key={p.text} style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
-                  <View style={{ width: 40, height: 40, borderRadius: radius.md, backgroundColor: t.card, alignItems: "center", justifyContent: "center" }}>
-                    <Ionicons name={p.icon} size={20} color={t.primary} />
-                  </View>
+                  <IconTile icon={p.icon} tone="card" size={42} />
                   <Txt style={{ flex: 1 }}>{tr(p.text)}</Txt>
                 </View>
               ))}

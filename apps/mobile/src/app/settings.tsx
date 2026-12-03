@@ -2,11 +2,11 @@ import { Ionicons } from "@expo/vector-icons";
 import { Alert, Pressable, View } from "react-native";
 import { RequireAuth } from "@/components/RequireAuth";
 import { RobotGuide } from "@/components/Robot";
-import { Button, Card, Screen, SectionTitle, Txt, type IconName } from "@/components/ui";
+import { Button, Card, Screen, SectionTitle, Txt, type IconName, IconTile } from "@/components/ui";
 import { useLanguage } from "@/components/LanguageProvider";
 import { t as tr, type Lang, type TKey } from "@/i18n";
 import { useAuth } from "@/lib/auth";
-import { radius, space, useTheme, useThemePreference, type ThemePreference } from "@/lib/theme";
+import { space, useTheme, useThemePreference, type ThemePreference } from "@/lib/theme";
 
 // Text keys, translated while rendering.
 const OPTIONS: Array<{ value: ThemePreference; label: TKey; hint: TKey; icon: IconName }> = [
@@ -47,9 +47,7 @@ function LanguageChoice() {
                 backgroundColor: pressed ? t.surface2 : "transparent",
               })}
             >
-              <View style={{ width: 40, height: 40, borderRadius: radius.md, backgroundColor: active ? t.primarySoft : t.surface2, alignItems: "center", justifyContent: "center" }}>
-                <Ionicons name="language-outline" size={20} color={active ? t.primary : t.muted} />
-              </View>
+              <IconTile icon="language-outline" tone={active ? "primary" : "neutral"} size={42} />
               <View style={{ flex: 1 }}>
                 <Txt variant="bodyStrong">{o.label}</Txt>
                 <Txt variant="caption" tone="muted">
@@ -107,9 +105,7 @@ function SettingsScreen() {
                 backgroundColor: pressed ? t.surface2 : "transparent",
               })}
             >
-              <View style={{ width: 40, height: 40, borderRadius: radius.md, backgroundColor: active ? t.primarySoft : t.surface2, alignItems: "center", justifyContent: "center" }}>
-                <Ionicons name={o.icon} size={20} color={active ? t.primary : t.muted} />
-              </View>
+              <IconTile icon={o.icon} tone={active ? "primary" : "neutral"} size={42} />
               <View style={{ flex: 1 }}>
                 <Txt variant="bodyStrong">{tr(o.label)}</Txt>
                 <Txt variant="caption" tone="muted">

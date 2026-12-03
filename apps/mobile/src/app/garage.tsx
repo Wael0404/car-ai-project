@@ -7,11 +7,11 @@ import { RequireAuth } from "@/components/RequireAuth";
 import { useRobi, useRobiBottomInset } from "@/components/RobiToast";
 import { Robot, RobotGuide } from "@/components/Robot";
 import { TokenBadge, tokens, useRobiMood } from "@/components/Tokens";
-import { Appear, Button, Card, IconButton, Pill, Skeleton, Txt } from "@/components/ui";
+import { Appear, Button, Card, IconButton, IconTile, Pill, Skeleton, sunk, Txt } from "@/components/ui";
 import { t as tr, dirIcon, type TKey } from "@/i18n";
 import { useReduceMotion } from "@/lib/motion";
 import { km, vehicleTitle } from "@/lib/format";
-import { radius, space, useTheme } from "@/lib/theme";
+import { gameFont, radius, space, useTheme } from "@/lib/theme";
 import type { Vehicle } from "@/lib/types";
 import { useVehicles } from "@/lib/vehicles";
 
@@ -33,24 +33,34 @@ function VehicleCard({ v }: { v: Vehicle }) {
     <Link href={{ pathname: "/vehicle/[id]", params: { id: v.id } }} asChild>
       <Pressable accessibilityRole="button" accessibilityLabel={tr("screens.garage.openCar", { name: vehicleTitle(v) })}>
         {({ pressed }) => (
-          <Card padded={false} style={{ overflow: "hidden", opacity: pressed ? 0.9 : 1 }}>
-            <View style={{ height: 150, backgroundColor: t.surface2, alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
+          <Card padded={false} style={[{ overflow: "hidden" }, sunk(pressed)]}>
+            <View style={{ height: 160, backgroundColor: t.surface2, alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
               {thumb ? (
                 <Image source={{ uri: thumb }} style={{ width: "100%", height: "100%" }} resizeMode="cover" accessibilityIgnoresInvertColors />
               ) : (
-                <View style={{ alignItems: "center", gap: space.sm }}>
-                  <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: v.color, borderWidth: 2, borderColor: t.border }} />
-                  <Ionicons name="car-sport" size={28} color={t.muted} />
+                // No picture: the car on a spotlight, in its own color.
+                <View style={{ alignItems: "center", justifyContent: "center" }}>
+                  <View style={{ position: "absolute", width: 120, height: 120, borderRadius: 60, backgroundColor: t.card, opacity: 0.8 }} />
+                  <Ionicons name="car-sport" size={72} color={v.color} style={{ textShadowColor: "rgba(0,0,0,0.25)", textShadowRadius: 3, textShadowOffset: { width: 0, height: 2 } }} />
                 </View>
               )}
               {v.status === "PENDING" ? <ScanSweep /> : null}
+              {/* Game-card stats on the picture: mileage. */}
+              {v.mileageKm !== null && v.status === "READY" ? (
+                <View style={{ position: "absolute", top: space.sm, start: space.sm, flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 10, borderRadius: radius.pill, backgroundColor: "rgba(10,18,30,0.72)" }}>
+                  <Ionicons name="speedometer" size={14} color="#FFFFFF" />
+                  <Txt style={{ color: "#FFFFFF", fontFamily: gameFont.bold, fontSize: 14, lineHeight: 22, fontVariant: ["tabular-nums"] }}>{km(v.mileageKm)}</Txt>
+                </View>
+              ) : null}
             </View>
-            <View style={{ padding: space.lg, gap: 6 }}>
+            <View style={{ padding: space.lg, paddingTop: space.md, gap: 4, borderTopWidth: 2, borderTopColor: t.border }}>
               <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.sm }}>
                 <Txt variant="heading" numberOfLines={1} style={{ flex: 1 }}>
                   {vehicleTitle(v)}
                 </Txt>
-                <Ionicons name={dirIcon("chevron-forward")} size={20} color={t.muted} />
+                <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: t.primary, borderBottomWidth: 3, borderBottomColor: t.primaryEdge, alignItems: "center", justifyContent: "center" }}>
+                  <Ionicons name={dirIcon("chevron-forward")} size={20} color={t.primaryText} />
+                </View>
               </View>
               {v.status === "PENDING" ? (
                 <Pill label={tr("screens.garage.analysing")} tone="primary" icon="sparkles" />
@@ -59,7 +69,6 @@ function VehicleCard({ v }: { v: Vehicle }) {
               ) : (
                 <Txt variant="caption" tone="muted" numberOfLines={1}>
                   {subtitle || tr("screens.garage.ready")}
-                  {v.mileageKm !== null ? ` · ${km(v.mileageKm)}` : ""}
                 </Txt>
               )}
             </View>
@@ -133,20 +142,19 @@ function MarketEntry() {
       accessibilityRole="button"
       accessibilityLabel={`${tr("market.entryTitle")}. ${tr("market.entryText")}`}
       onPress={() => router.push("/market" as Href)}
-      style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}
     >
-      <Card style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
-        <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: t.warningSoft, alignItems: "center", justifyContent: "center" }}>
-          <Ionicons name="storefront" size={22} color={t.warning} />
-        </View>
-        <View style={{ flex: 1, gap: 2 }}>
-          <Txt variant="bodyStrong">{tr("market.entryTitle")}</Txt>
-          <Txt variant="caption" tone="muted">
-            {tr("market.entryText")}
-          </Txt>
-        </View>
-        <Ionicons name={dirIcon("chevron-forward")} size={20} color={t.muted} />
-      </Card>
+      {({ pressed }) => (
+        <Card tone="gold" style={[{ flexDirection: "row", alignItems: "center", gap: space.md }, sunk(pressed)]}>
+          <IconTile icon="storefront" tone="card" size={50} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <Txt variant="heading">{tr("market.entryTitle")}</Txt>
+            <Txt variant="caption" tone="muted">
+              {tr("market.entryText")}
+            </Txt>
+          </View>
+          <Ionicons name={dirIcon("chevron-forward")} size={22} color={t.warning} />
+        </Card>
+      )}
     </Pressable>
   );
 }
@@ -209,7 +217,9 @@ function GarageList() {
           <Txt variant="caption" tone="muted">
             {greeting()}
           </Txt>
-          <Txt variant="display">{tr("screens.garage.title")}</Txt>
+          <Txt variant="title" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+            {tr("screens.garage.title")}
+          </Txt>
         </View>
         <TokenBadge />
         <IconButton icon="settings-outline" label={tr("screens.garage.settingsLabel")} onPress={() => router.push("/settings")} />
