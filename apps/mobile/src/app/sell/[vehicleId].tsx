@@ -614,7 +614,13 @@ function SellScreen({ vehicleId }: { vehicleId: string }) {
 
         {step > 0 ? (
           <BottomBar>
-            {step === 1 && <Button label={tr("common.continue")} icon={dirIcon("arrow-forward")} disabled={!photosOk(l)} onPress={() => setStep(2)} />}
+            {step === 1 &&
+              (!photosOk(l) && l?.photosOptional ? (
+                // Test server only: go on without photos.
+                <Button label={tr("sell.photos.skipTest")} icon="play-skip-forward" variant="secondary" onPress={() => setStep(2)} />
+              ) : (
+                <Button label={tr("common.continue")} icon={dirIcon("arrow-forward")} disabled={!photosOk(l)} onPress={() => setStep(2)} />
+              ))}
             {step === 2 && (
               <Button
                 label={tr("common.continue")}
