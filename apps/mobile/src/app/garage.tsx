@@ -3,6 +3,7 @@ import { Link, router, type Href } from "expo-router";
 import { useEffect, useState } from "react";
 import { Animated, Easing, FlatList, Image, Pressable, RefreshControl, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { CheckinWidget, WidgetOffer } from "@/components/CheckinWidget";
 import { WeeklyCheckinCard } from "@/components/Fuel";
 import { RequireAuth } from "@/components/RequireAuth";
 import { useRobi, useRobiBottomInset } from "@/components/RobiToast";
@@ -15,6 +16,7 @@ import { km, vehicleTitle } from "@/lib/format";
 import { gameFont, radius, space, useTheme } from "@/lib/theme";
 import type { Vehicle } from "@/lib/types";
 import { useCheckins } from "@/lib/fuelLog";
+import { shouldOfferHomeWidget, useHomeWidget } from "@/lib/homeWidget";
 import { useVehicles } from "@/lib/vehicles";
 
 /** A real picture of the car when we have one, else its colour. */
@@ -173,6 +175,19 @@ function GarageList() {
   const { data, isLoading, isRefetching, refetch, error } = useVehicles();
   const checkins = useCheckins();
   const dueIds = (checkins.data?.items ?? []).filter((i) => i.due).map((i) => i.vehicleId);
+  const widget = useHomeWidget();
+  // When the app opens, Robi offers the "Point de la semaine" widget (once, or again a few days after "Plus tard").
+  const [offer, setOffer] = useState(false);
+  const [offered, setOffered] = useState(false);
+  const canOffer = !offered && (data?.length ?? 0) > 0 && shouldOfferHomeWidget(widget);
+  useEffect(() => {
+    if (!canOffer) return;
+    const timer = setTimeout(() => {
+      setOffered(true);
+      setOffer(true);
+    }, 900);
+    return () => clearTimeout(timer);
+  }, [canOffer]);
   const cars = data ?? [];
   const pending = cars.find((c) => c.status === "PENDING");
   const noMileage = cars.find((c) => c.status === "READY" && c.mileageKm === null);
@@ -239,6 +254,8 @@ function GarageList() {
           data={cars}
           keyExtractor={(v) => v.id}
           contentContainerStyle={{ padding: space.lg, gap: space.lg, paddingBottom: 120 }}
+          // The widget has text fields: a tap on "Enregistrer" works with the keyboard open.
+          keyboardShouldPersistTaps="handled"
           refreshControl={
             <RefreshControl
               refreshing={isRefetching}
@@ -252,7 +269,7 @@ function GarageList() {
           ListHeaderComponent={
             <View style={{ gap: space.lg }}>
               {guide}
-              {cars.length > 0 ? <WeeklyCheckinCard dueIds={dueIds} /> : null}
+              {cars.length === 0 ? null : widget.state === "added" ? <CheckinWidget cars={cars} /> : <WeeklyCheckinCard dueIds={dueIds} />}
             </View>
           }
           ListFooterComponent={<MarketEntry />}
@@ -263,6 +280,8 @@ function GarageList() {
           )}
         />
       )}
+
+      <WidgetOffer visible={offer} onClose={() => setOffer(false)} />
 
       <View style={{ position: "absolute", left: space.lg, right: space.lg, bottom: Math.max(insets.bottom, space.lg) }}>
         <Button label={tr("screens.garage.addCar")} icon="add-circle-outline" onPress={() => router.push("/add-vehicle")} />

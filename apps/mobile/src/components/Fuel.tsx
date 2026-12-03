@@ -233,38 +233,33 @@ export function CheckinList({ vehicleId, log }: { vehicleId: string; log: FuelLo
 
 /* ------------------------------------ Check-in ------------------------------------ */
 
-type Mode = "dt" | "l" | "none";
+export type FuelMode = "dt" | "l" | "none";
 
 /**
- * This week's check-in: the odometer, and the fuel put in since the last
- * check-in, in dinars (turned into liters with the price per liter) or in
- * liters. Electric cars: the odometer only.
+ * State and checks of a check-in being typed (odometer + fuel in dinars or
+ * liters), shared by the check-in screen and the home widget.
  */
-export function CheckinForm({ vehicleId, onSaved }: { vehicleId: string; onSaved: (log: FuelLog, first: boolean) => void }) {
-  const t = useTheme();
-  const { data: log, isLoading } = useFuelLog(vehicleId);
+export function useCheckinDraft(vehicleId: string, log: FuelLog | undefined, onSaved: (log: FuelLog, first: boolean) => void) {
   const add = useAddCheckin(vehicleId);
   const [kmText, setKmText] = useState("");
-  const [mode, setMode] = useState<Mode>("dt");
+  const [mode, setModeState] = useState<FuelMode>("dt");
   const [amount, setAmount] = useState("");
   const [priceText, setPriceText] = useState<string | null>(null);
   const [error, setError] = useState<{ field: "km" | "fuel" | "price" | "form"; text: string } | null>(null);
 
-  if (isLoading || !log) return <Skeleton height={260} style={{ borderRadius: radius.xl }} />;
-
-  const floor = Math.max(log.mileageKm ?? 0, log.entries[0]?.odometerKm ?? 0);
-  const price = priceText !== null ? parseDecimal(priceText) : log.priceTnd;
+  const floor = log ? Math.max(log.mileageKm ?? 0, log.entries[0]?.odometerKm ?? 0) : 0;
+  const price = priceText !== null ? parseDecimal(priceText) : (log?.priceTnd ?? null);
   const value = parseDecimal(amount);
   const litersPreview = mode === "dt" && value !== null && value > 0 && price ? value / price : null;
-  const fuelLabel = log.fuel === "Diesel" ? tr("vehicle.fuel.diesel") : log.fuel === "Essence" ? tr("vehicle.fuel.essence") : log.fuel ?? "";
 
   function submit() {
+    if (!log) return;
     setError(null);
     const odometer = Number(kmText.replace(/\D/g, ""));
     if (!kmText.trim() || !Number.isFinite(odometer)) return setError({ field: "km", text: tr("fuel.err.km") });
     if (odometer < floor) return setError({ field: "km", text: tr("fuel.err.kmLower", { km: km(floor) }) });
     const input: { odometerKm: number; liters?: number; amountTnd?: number; priceTnd?: number } = { odometerKm: odometer };
-    if (!log!.electric && mode !== "none") {
+    if (!log.electric && mode !== "none") {
       if (value === null || value <= 0) return setError({ field: "fuel", text: tr("fuel.err.fuel") });
       if (mode === "l") input.liters = value;
       else {
@@ -273,9 +268,13 @@ export function CheckinForm({ vehicleId, onSaved }: { vehicleId: string; onSaved
         input.priceTnd = price;
       }
     }
-    const first = log!.entries.length === 0;
+    const first = log.entries.length === 0;
     add.mutate(input, {
-      onSuccess: (fresh) => onSaved(fresh, first),
+      onSuccess: (fresh) => {
+        setKmText("");
+        setAmount("");
+        onSaved(fresh, first);
+      },
       onError: (err) => {
         const code = err instanceof ApiError ? err.code : undefined;
         const text =
@@ -293,6 +292,44 @@ export function CheckinForm({ vehicleId, onSaved }: { vehicleId: string; onSaved
     });
   }
 
+  return {
+    kmText,
+    setKmText: (s: string) => setKmText(s.replace(/[^\d\s]/g, "")),
+    mode,
+    setMode: (m: FuelMode) => {
+      setModeState(m);
+      setError(null);
+    },
+    amount,
+    setAmount: (s: string) => setAmount(s.replace(/[^\d.,]/g, "")),
+    priceText,
+    setPriceText: (s: string | null) => setPriceText(s === null ? null : s.replace(/[^\d.,]/g, "")),
+    error,
+    floor,
+    litersPreview,
+    submit,
+    saving: add.isPending,
+  };
+}
+
+/** "Essence" / "بنزين"... for the label of the fuel field. */
+export function fuelName(fuel: string | null): string {
+  return fuel === "Diesel" ? tr("vehicle.fuel.diesel") : fuel === "Essence" ? tr("vehicle.fuel.essence") : (fuel ?? "");
+}
+
+/**
+ * This week's check-in: the odometer, and the fuel put in since the last
+ * check-in, in dinars (turned into liters with the price per liter) or in
+ * liters. Electric cars: the odometer only.
+ */
+export function CheckinForm({ vehicleId, onSaved }: { vehicleId: string; onSaved: (log: FuelLog, first: boolean) => void }) {
+  const t = useTheme();
+  const { data: log, isLoading } = useFuelLog(vehicleId);
+  const d = useCheckinDraft(vehicleId, log, onSaved);
+
+  if (isLoading || !log) return <Skeleton height={260} style={{ borderRadius: radius.xl }} />;
+  const fuelLabel = fuelName(log.fuel);
+
   return (
     <View style={{ gap: space.lg }}>
       {!log.due && log.entries.length > 0 ? (
@@ -309,11 +346,11 @@ export function CheckinForm({ vehicleId, onSaved }: { vehicleId: string; onSaved
           label={tr("fuel.checkin.km")}
           icon="speedometer-outline"
           keyboardType="number-pad"
-          value={kmText}
-          onChangeText={(s) => setKmText(s.replace(/[^\d\s]/g, ""))}
-          placeholder={floor > 0 ? String(floor) : tr("fuel.checkin.kmPlaceholder")}
-          helper={floor > 0 ? tr("fuel.checkin.kmHelper", { km: km(floor) }) : undefined}
-          error={error?.field === "km" ? error.text : null}
+          value={d.kmText}
+          onChangeText={d.setKmText}
+          placeholder={d.floor > 0 ? String(d.floor) : tr("fuel.checkin.kmPlaceholder")}
+          helper={d.floor > 0 ? tr("fuel.checkin.kmHelper", { km: km(d.floor) }) : undefined}
+          error={d.error?.field === "km" ? d.error.text : null}
           maxLength={9}
         />
 
@@ -327,42 +364,39 @@ export function CheckinForm({ vehicleId, onSaved }: { vehicleId: string; onSaved
               <Txt style={{ fontFamily: gameFont.semibold, fontSize: 15, lineHeight: 22, flexShrink: 1 }}>{tr("fuel.checkin.fuelQ")}</Txt>
               {fuelLabel ? <Pill label={fuelLabel} tone="primary" icon="water" /> : null}
             </View>
-            <Segmented<Mode>
-              value={mode}
-              onChange={(m) => {
-                setMode(m);
-                setError(null);
-              }}
+            <Segmented<FuelMode>
+              value={d.mode}
+              onChange={d.setMode}
               options={[
                 { value: "dt", label: tr("fuel.checkin.inDinars"), icon: "cash-outline" },
                 { value: "l", label: tr("fuel.checkin.inLiters"), icon: "water-outline" },
                 { value: "none", label: tr("fuel.checkin.none"), icon: "close-circle-outline" },
               ]}
             />
-            {mode === "none" ? (
+            {d.mode === "none" ? (
               <Txt variant="caption" tone="muted">
                 {tr("fuel.checkin.noneHint")}
               </Txt>
             ) : (
               <>
                 <Field
-                  label={mode === "dt" ? tr("fuel.checkin.amount") : tr("fuel.checkin.liters")}
-                  icon={mode === "dt" ? "cash-outline" : "water-outline"}
+                  label={d.mode === "dt" ? tr("fuel.checkin.amount") : tr("fuel.checkin.liters")}
+                  icon={d.mode === "dt" ? "cash-outline" : "water-outline"}
                   keyboardType="decimal-pad"
-                  value={amount}
-                  onChangeText={(s) => setAmount(s.replace(/[^\d.,]/g, ""))}
-                  placeholder={mode === "dt" ? tr("fuel.checkin.amountPlaceholder") : tr("fuel.checkin.litersPlaceholder")}
-                  helper={litersPreview !== null ? tr("fuel.checkin.equals", { liters: liters(litersPreview) }) : tr("fuel.checkin.severalFills")}
-                  error={error?.field === "fuel" ? error.text : null}
+                  value={d.amount}
+                  onChangeText={d.setAmount}
+                  placeholder={d.mode === "dt" ? tr("fuel.checkin.amountPlaceholder") : tr("fuel.checkin.litersPlaceholder")}
+                  helper={d.litersPreview !== null ? tr("fuel.checkin.equals", { liters: liters(d.litersPreview) }) : tr("fuel.checkin.severalFills")}
+                  error={d.error?.field === "fuel" ? d.error.text : null}
                   maxLength={7}
                 />
-                {mode === "dt" ? (
-                  priceText === null && log.priceTnd ? (
+                {d.mode === "dt" ? (
+                  d.priceText === null && log.priceTnd ? (
                     <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
                       <Txt variant="caption" tone="muted" style={{ flex: 1 }}>
                         {tr("fuel.checkin.price", { price: tnd(log.priceTnd) })}
                       </Txt>
-                      <Pressable accessibilityRole="button" hitSlop={10} onPress={() => setPriceText(String(log.priceTnd).replace(".", ","))}>
+                      <Pressable accessibilityRole="button" hitSlop={10} onPress={() => d.setPriceText(String(log.priceTnd).replace(".", ","))}>
                         <Txt variant="caption" tone="primary" style={{ fontFamily: gameFont.bold }}>
                           {tr("fuel.checkin.priceEdit")}
                         </Txt>
@@ -373,10 +407,10 @@ export function CheckinForm({ vehicleId, onSaved }: { vehicleId: string; onSaved
                       label={tr("fuel.checkin.priceLabel")}
                       icon="pricetag-outline"
                       keyboardType="decimal-pad"
-                      value={priceText ?? ""}
-                      onChangeText={(s) => setPriceText(s.replace(/[^\d.,]/g, ""))}
+                      value={d.priceText ?? ""}
+                      onChangeText={d.setPriceText}
                       placeholder="2,525"
-                      error={error?.field === "price" ? error.text : null}
+                      error={d.error?.field === "price" ? d.error.text : null}
                       maxLength={6}
                     />
                   )
@@ -386,12 +420,12 @@ export function CheckinForm({ vehicleId, onSaved }: { vehicleId: string; onSaved
           </View>
         )}
 
-        {error?.field === "form" ? (
+        {d.error?.field === "form" ? (
           <Txt variant="caption" tone="danger">
-            {error.text}
+            {d.error.text}
           </Txt>
         ) : null}
-        <Button label={tr("fuel.checkin.save")} icon="checkmark-circle" onPress={submit} loading={add.isPending} />
+        <Button label={tr("fuel.checkin.save")} icon="checkmark-circle" onPress={d.submit} loading={d.saving} />
       </Card>
     </View>
   );

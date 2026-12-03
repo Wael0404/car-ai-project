@@ -7,6 +7,7 @@ import { Button, Card, Screen, SectionTitle, Txt, type IconName, IconTile, Segme
 import { useLanguage } from "@/components/LanguageProvider";
 import { t as tr, type Lang, type TKey } from "@/i18n";
 import { useAuth } from "@/lib/auth";
+import { setHomeWidget, useHomeWidget } from "@/lib/homeWidget";
 import { disableReminder, enableReminder, reminderWhen, useReminder } from "@/lib/reminders";
 import { space, useTheme, useThemePreference, type ThemePreference } from "@/lib/theme";
 
@@ -16,6 +17,35 @@ const OPTIONS: Array<{ value: ThemePreference; label: TKey; hint: TKey; icon: Ic
   { value: "dark", label: "screens.settings.theme.dark", hint: "screens.settings.theme.darkHint", icon: "moon-outline" },
   { value: "system", label: "screens.settings.theme.system", hint: "screens.settings.theme.systemHint", icon: "phone-portrait-outline" },
 ];
+
+/** The "Point de la semaine" widget at the top of the home screen. */
+function HomeWidgetChoice() {
+  const w = useHomeWidget();
+  const added = w.state === "added";
+  return (
+    <>
+      <SectionTitle>{tr("fuel.home.settings")}</SectionTitle>
+      <Card style={{ gap: space.md }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
+          <IconTile icon="speedometer" tone={added ? "primary" : "neutral"} size={42} />
+          <View style={{ flex: 1 }}>
+            <Txt variant="bodyStrong">{tr("fuel.home.title")}</Txt>
+            <Txt variant="caption" tone="muted">
+              {added ? tr("fuel.home.settingsOn") : tr("fuel.home.settingsOff")}
+            </Txt>
+          </View>
+        </View>
+        <Button
+          label={added ? tr("fuel.home.remove") : tr("fuel.home.add")}
+          icon={added ? "remove-circle-outline" : "add-circle"}
+          variant={added ? "ghost" : "secondary"}
+          size="md"
+          onPress={() => setHomeWidget(added ? "removed" : "added")}
+        />
+      </Card>
+    </>
+  );
+}
 
 /** "Point de la semaine" reminder: on or off, which day, morning or evening. */
 function ReminderChoice() {
@@ -205,6 +235,7 @@ function SettingsScreen() {
         })}
       </Card>
 
+      <HomeWidgetChoice />
       <ReminderChoice />
 
       <SectionTitle>{tr("screens.settings.account")}</SectionTitle>
