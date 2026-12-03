@@ -14,6 +14,7 @@ import { setHomeWidget, setHomeWidgetCar, useHomeWidget } from "@/lib/homeWidget
 import { enableReminder, readReminder, reminderWhen } from "@/lib/reminders";
 import { edge, gameFont, radius, space, useTheme } from "@/lib/theme";
 import type { FuelLog, Vehicle } from "@/lib/types";
+import { phoneWidgetsAvailable, pinPhoneWidget } from "@/widget/native";
 
 const VERDICT_TONE = { economical: "primary", normal: "success", slightly_high: "warning", high: "danger", check_entries: "neutral" } as const;
 
@@ -331,7 +332,7 @@ export function WidgetOffer({ visible, onClose }: { visible: boolean; onClose: (
               </Txt>
             </View>
           </View>
-          <Txt tone="muted">{tr("fuel.home.offerText")}</Txt>
+          <Txt tone="muted">{phoneWidgetsAvailable ? `${tr("fuel.home.offerText")} ${tr("fuel.phone.pinHint")}` : tr("fuel.home.offerText")}</Txt>
           <WidgetPreview />
           <Button
             label={tr("fuel.home.add")}
@@ -340,6 +341,8 @@ export function WidgetOffer({ visible, onClose }: { visible: boolean; onClose: (
               void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
               setHomeWidget("added");
               onClose();
+              // Installed app: Android shows its own dialog to place the widget on the home screen.
+              if (phoneWidgetsAvailable) void pinPhoneWidget();
             }}
           />
           <Button label={tr("fuel.home.later")} variant="ghost" onPress={later} />

@@ -8,6 +8,7 @@ import { useLanguage } from "@/components/LanguageProvider";
 import { t as tr, type Lang, type TKey } from "@/i18n";
 import { useAuth } from "@/lib/auth";
 import { setHomeWidget, useHomeWidget } from "@/lib/homeWidget";
+import { phoneWidgetsAvailable, pinPhoneWidget } from "@/widget/native";
 import { disableReminder, enableReminder, reminderWhen, useReminder } from "@/lib/reminders";
 import { space, useTheme, useThemePreference, type ThemePreference } from "@/lib/theme";
 
@@ -21,6 +22,7 @@ const OPTIONS: Array<{ value: ThemePreference; label: TKey; hint: TKey; icon: Ic
 /** The "Point de la semaine" widget at the top of the home screen. */
 function HomeWidgetChoice() {
   const w = useHomeWidget();
+  const [pinNote, setPinNote] = useState<string | null>(null);
   const added = w.state === "added";
   return (
     <>
@@ -42,6 +44,25 @@ function HomeWidgetChoice() {
           size="md"
           onPress={() => setHomeWidget(added ? "removed" : "added")}
         />
+        {phoneWidgetsAvailable ? (
+          <>
+            <Txt variant="caption" tone="muted">
+              {tr("fuel.phone.pinHint")}
+            </Txt>
+            <Button
+              label={tr("fuel.phone.pin")}
+              icon="phone-portrait-outline"
+              variant="secondary"
+              size="md"
+              onPress={() => void pinPhoneWidget().then((ok) => setPinNote(ok ? tr("fuel.phone.pinned") : tr("fuel.phone.pinFailed")))}
+            />
+            {pinNote ? (
+              <Txt variant="caption" tone="muted">
+                {pinNote}
+              </Txt>
+            ) : null}
+          </>
+        ) : null}
       </Card>
     </>
   );

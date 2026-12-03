@@ -301,6 +301,8 @@ export interface CheckinStatus {
   mileageKm: number | null;
   lastCheckinAt: string | null;
   due: boolean;
+  avgL100: number | null;
+  verdict: ConsumptionVerdict | null;
 }
 
 export type CarCondition = "excellent" | "good" | "fair" | "needs_work";

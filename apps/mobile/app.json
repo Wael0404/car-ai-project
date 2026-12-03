@@ -49,6 +49,30 @@
           "cameraPermission": "Robi a besoin de l’appareil photo pour photographier votre voiture à vendre.",
           "microphonePermission": false
         }
+      ],
+      "expo-dev-client",
+      [
+        "react-native-android-widget",
+        {
+          "fonts": [
+            "./node_modules/@expo-google-fonts/baloo-bhaijaan-2/700Bold/BalooBhaijaan2_700Bold.ttf",
+            "./node_modules/@expo-google-fonts/baloo-bhaijaan-2/800ExtraBold/BalooBhaijaan2_800ExtraBold.ttf"
+          ],
+          "widgets": [
+            {
+              "name": "Checkin",
+              "label": "Point de la semaine",
+              "description": "Kilométrage, carburant et consommation de votre voiture",
+              "minWidth": "250dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "previewImage": "./assets/widget-preview/checkin.png",
+              "updatePeriodMillis": 21600000
+            }
+          ]
+        }
       ]
     ],
     "scheme": "carai",

@@ -156,25 +156,34 @@ export async function fuelRoutes(app: FastifyInstance) {
     return prisma.vehicle.findFirst({ where: { id, userId }, include: { spec: true } });
   }
 
-  /** The weekly check-in of every car: which ones are due (garage reminder card). */
+  /**
+   * The weekly check-in of every car: which ones are due, and their
+   * consumption (garage reminder, home widgets of the app and the phone).
+   */
   app.get("/checkins", async (req) => {
     const vehicles = await prisma.vehicle.findMany({
       where: { userId: req.user.sub },
-      include: { spec: true, fuelEntries: { orderBy: { createdAt: "desc" }, take: 1, select: { createdAt: true } } },
+      include: { spec: true, fuelEntries: { orderBy: [{ odometerKm: "desc" }, { createdAt: "desc" }], take: 12, select: { createdAt: true, odometerKm: true, liters: true } } },
       orderBy: { createdAt: "asc" },
     });
-    return {
-      items: vehicles.map((v) => {
-        const last = v.fuelEntries[0]?.createdAt ?? null;
+    const items = await Promise.all(
+      vehicles.map(async (v) => {
+        const fuel = fuelOf(v);
+        const last = v.fuelEntries.reduce<Date | null>((d, e) => (!d || e.createdAt > d ? e.createdAt : d), null);
+        const consumption = computeConsumption(v.fuelEntries.map((e) => ({ date: e.createdAt, odometerKm: e.odometerKm, liters: e.liters })));
+        const norm = consumption.avgL100 !== null ? (await normFor(v, fuel, req.log)).norm : null;
         return {
           vehicleId: v.id,
-          fuel: fuelOf(v),
+          fuel,
           mileageKm: v.mileageKm,
           lastCheckinAt: last?.toISOString() ?? null,
           due: !last || Date.now() - last.getTime() > DUE_AFTER_MS,
+          avgL100: consumption.avgL100,
+          verdict: consumption.avgL100 !== null && norm ? judge(consumption.avgL100, norm) : null,
         };
       }),
-    };
+    );
+    return { items };
   });
 
   app.get("/vehicles/:id/fuel-log", async (req, reply) => {

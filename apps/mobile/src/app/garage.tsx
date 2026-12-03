@@ -17,6 +17,8 @@ import { gameFont, radius, space, useTheme } from "@/lib/theme";
 import type { Vehicle } from "@/lib/types";
 import { useCheckins } from "@/lib/fuelLog";
 import { shouldOfferHomeWidget, useHomeWidget } from "@/lib/homeWidget";
+import { usePhoneWidgetSync } from "@/widget/native";
+import { useLanguage } from "@/components/LanguageProvider";
 import { useVehicles } from "@/lib/vehicles";
 
 /** A real picture of the car when we have one, else its colour. */
@@ -176,6 +178,9 @@ function GarageList() {
   const checkins = useCheckins();
   const dueIds = (checkins.data?.items ?? []).filter((i) => i.due).map((i) => i.vehicleId);
   const widget = useHomeWidget();
+  // The phone's home-screen widget (installed app) follows the same data.
+  const { lang } = useLanguage();
+  usePhoneWidgetSync(data, checkins.data?.items, lang);
   // When the app opens, Robi offers the "Point de la semaine" widget (once, or again a few days after "Plus tard").
   const [offer, setOffer] = useState(false);
   const [offered, setOffered] = useState(false);
