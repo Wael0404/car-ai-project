@@ -1,0 +1,41 @@
+# What EAS Build uploads to build the phone app (EAS reads this file at the
+# repository root and then ignores the .gitignore files): the mobile app
+# only. Never the server, never .env files or keys.
+
+# Server and local services
+apps/api/
+docker-compose.yml
+
+# Secrets and local settings
+.env
+.env.*
+**/.env
+**/.env.*
+*.jks
+*.p8
+*.p12
+*.key
+*.pem
+*.mobileprovision
+.vscode/
+.idea/
+
+# Dependencies and build output (installed / generated on the build server)
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+web-build/
+apps/mobile/.expo/
+apps/mobile/expo-env.d.ts
+apps/mobile/.kotlin/
+apps/mobile/ios/
+apps/mobile/android/
+*.orig.*
+*.tsbuildinfo
+
+# Logs
+*.log
+npm-debug.*
+.metro-health-check*
+.DS_Store
