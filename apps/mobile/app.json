@@ -78,6 +78,11 @@
     "scheme": "carai",
     "experiments": {
       "typedRoutes": true
+    },
+    "extra": {
+      "eas": {
+        "projectId": "9f508abc-d4ba-46d4-a12c-00b917a5c982"
+      }
     }
   }
 }
