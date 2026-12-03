@@ -7,6 +7,8 @@ import { adsToday, creditPrices, ensureSignupBonus, rewardAd } from "../lib/cred
 import { prisma } from "../lib/db.js";
 
 const uuid = z.uuid();
+/** Names one simulated video: sent again after a lost answer, it grants nothing more. */
+const DevRewardBody = z.object({ id: z.string().regex(/^[A-Za-z0-9-]{8,64}$/).optional() }).optional();
 const devRewardsOn = () => config.ALLOW_DEV_REWARDS && !isProd;
 
 /**
@@ -47,7 +49,15 @@ export async function creditRoutes(app: FastifyInstance) {
     { onRequest: app.authenticate, config: { rateLimit: { max: 20, timeWindow: "1 minute" } } },
     async (req, reply) => {
       if (!devRewardsOn()) return reply.code(404).send({ error: "Introuvable." });
-      const r = await rewardAd(req.user.sub, "dev_reward", randomUUID());
+      const body = DevRewardBody.safeParse(req.body);
+      if (!body.success) return reply.code(400).send({ error: "Requête invalide." });
+      const id = body.data?.id;
+      const refId = id ? `${req.user.sub}|${id}` : randomUUID();
+      // The same video again (its answer was lost): already granted, just the balance.
+      if (id && (await prisma.creditEntry.findUnique({ where: { reason_refId: { reason: "dev_reward", refId } }, select: { id: true } }))) {
+        return summary(req.user.sub);
+      }
+      const r = await rewardAd(req.user.sub, "dev_reward", refId);
       if (!r.granted && r.reason === "daily_limit") {
         return reply.code(429).send({ error: "Limite de vidéos atteinte pour aujourd'hui.", code: "DAILY_LIMIT" });
       }

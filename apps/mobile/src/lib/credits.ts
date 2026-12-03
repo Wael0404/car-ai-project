@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { nativeAdsAvailable, showRewardedAd, usingTestAds } from "./ads";
-import { api, ApiError } from "./api";
+import { api, ApiError, isNetworkError } from "./api";
 import type { Credits } from "./types";
 
 /** Balance, prices, ads watched today and last movements. */
@@ -88,15 +88,30 @@ export function useEarnToken() {
   const [busy, setBusy] = useState<false | "video" | "crediting">(false);
   const [simulation, setSimulation] = useState<((watched: boolean) => void) | null>(null);
 
-  const devReward = async (): Promise<EarnOutcome> => {
-    try {
-      const c = await api.devReward();
-      qc.setQueryData(["credits"], c);
-      return { kind: "earned", credits: c };
-    } catch (err) {
-      if (err instanceof ApiError && err.code === "DAILY_LIMIT") return { kind: "limit" };
-      return { kind: "error" };
+  /**
+   * Development reward for one watched video. On a bad connection the answer
+   * can be lost: the same video id is sent again (never a second token), then
+   * the balance is checked before giving up.
+   */
+  const devReward = async (before: Credits): Promise<EarnOutcome> => {
+    const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const c = await api.devReward(id);
+        qc.setQueryData(["credits"], c);
+        return { kind: "earned", credits: c };
+      } catch (err) {
+        if (err instanceof ApiError && err.code === "DAILY_LIMIT") return { kind: "limit" };
+        if (!isNetworkError(err)) return { kind: "error" };
+        await sleep(1500);
+      }
     }
+    const now = await api.getCredits().catch(() => null);
+    if (now && (now.adsToday > before.adsToday || now.balance > before.balance)) {
+      qc.setQueryData(["credits"], now);
+      return { kind: "earned", credits: now };
+    }
+    return { kind: "error" };
   };
 
   async function earn(): Promise<EarnOutcome> {
@@ -111,7 +126,7 @@ export function useEarnToken() {
         if (outcome === "unavailable") return { kind: "unavailable" };
         setBusy("crediting");
         // Google does not report test videos to our server: the development server grants them.
-        if (before.devRewards && usingTestAds) return await devReward();
+        if (before.devRewards && usingTestAds) return await devReward(before);
         const after = await waitForReward(before);
         if (!after) {
           void qc.invalidateQueries({ queryKey: ["credits"] });
@@ -127,7 +142,7 @@ export function useEarnToken() {
       setSimulation(null);
       if (!watched) return { kind: "dismissed" };
       setBusy("crediting");
-      return await devReward();
+      return await devReward(before);
     } finally {
       setBusy(false);
     }
