@@ -1,4 +1,4 @@
-# Car AI
+# RobiCar
 
 Application mobile où l'utilisateur se connecte, ajoute sa voiture avec son **numéro VIN**, et obtient un tableau de bord avec toutes ses caractéristiques et un **modèle 3D** de la voiture. Les caractéristiques sont trouvées par un **agent IA** (Claude).
 

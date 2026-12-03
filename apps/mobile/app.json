@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Car AI",
+    "name": "RobiCar",
     "slug": "car-ai",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -8,7 +8,7 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.carai.app"
+      "bundleIdentifier": "com.robicar.app"
     },
     "android": {
       "adaptiveIcon": {
@@ -18,7 +18,7 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.carai.app"
+      "package": "com.robicar.app"
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -31,7 +31,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Car AI utilise votre position pour trouver les garages proches de vous."
+          "locationWhenInUsePermission": "RobiCar utilise votre position pour trouver les garages proches de vous."
         }
       ],
       "expo-font",
@@ -75,7 +75,7 @@
         }
       ]
     ],
-    "scheme": "carai",
+    "scheme": "robicar",
     "experiments": {
       "typedRoutes": true
     },

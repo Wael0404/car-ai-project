@@ -14,6 +14,6 @@ export async function sendLoginCode(email: string, code: string, log: FastifyBas
     from: config.MAIL_FROM,
     to: email,
     subject: `Votre code de connexion : ${code}`,
-    text: `Votre code de connexion Car AI est ${code}. Il expire dans 10 minutes.\n\nSi vous n'avez rien demandé, ignorez cet email.`,
+    text: `Votre code de connexion RobiCar est ${code}. Il expire dans 10 minutes.\n\nSi vous n'avez rien demandé, ignorez cet email.`,
   });
 }

@@ -16,7 +16,7 @@ export interface CarPhoto {
 
 const API = "https://commons.wikimedia.org/w/api.php";
 // Wikimedia asks automated clients to identify themselves.
-const USER_AGENT = "CarAI/0.1 (3D model generation from free photos)";
+const USER_AGENT = "RobiCar/0.1 (3D model generation from free photos)";
 
 const FREE_LICENSE = /public domain|^pd|cc0|cc[ -]by(?:[ -]sa)?(?:[ -]\d|$| )/i;
 const NOT_FREE = /\bnc\b|non-?commercial|\bnd\b|no-?deriv/i;

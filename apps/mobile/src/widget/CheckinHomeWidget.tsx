@@ -135,7 +135,7 @@ export function CheckinHomeWidget({ snap, theme }: { snap: WidgetSnapshot | null
         ])}
       </FlexWidget>
 
-      <Button text={`✏️ ${t("fuel.phone.enter")}`} c={c} uri={`carai://checkin?vehicleId=${encodeURIComponent(car.id)}`} />
+      <Button text={`✏️ ${t("fuel.phone.enter")}`} c={c} uri={`robicar://checkin?vehicleId=${encodeURIComponent(car.id)}`} />
     </FlexWidget>
   );
 }

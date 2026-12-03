@@ -117,7 +117,7 @@ export async function findCarPhoto(
 }
 
 async function download(photo: CarPhoto) {
-  const res = await fetch(photo.imageUrl, { headers: { "user-agent": "CarAI/0.1" } });
+  const res = await fetch(photo.imageUrl, { headers: { "user-agent": "RobiCar/0.1" } });
   if (!res.ok) throw new Error(`Photo download failed (${res.status})`);
   return handle_file(new Blob([await res.arrayBuffer()], { type: "image/jpeg" }));
 }

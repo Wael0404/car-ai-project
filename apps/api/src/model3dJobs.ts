@@ -62,7 +62,7 @@ async function buildGallery(data: Model3DJobData, log: Logger): Promise<boolean>
   const stored: Array<{ view: (typeof views)[number]; file: string }> = [];
   for (const view of views) {
     const res = await fetch(view.photo.imageUrl, {
-      headers: { "user-agent": "CarAI/0.1 (car photo gallery; contact via app store listing)" },
+      headers: { "user-agent": "RobiCar/0.1 (car photo gallery; contact via app store listing)" },
       signal: AbortSignal.timeout(20_000),
     });
     if (!res.ok || !(res.headers.get("content-type") ?? "").startsWith("image/")) continue;

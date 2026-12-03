@@ -13,7 +13,7 @@ export async function imageBlock(url: string): Promise<Anthropic.Beta.BetaImageB
   url = url.replace(/\/\d+px-/, "/500px-");
   try {
     const res = await fetch(url, {
-      headers: { "user-agent": "CarAI/0.1 (car photo check)" },
+      headers: { "user-agent": "RobiCar/0.1 (car photo check)" },
       signal: AbortSignal.timeout(15_000),
     });
     if (!res.ok) return null;

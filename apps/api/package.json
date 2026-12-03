@@ -1,7 +1,7 @@
 {
   "name": "@car-ai/api",
   "version": "0.1.0",
-  "description": "Car AI backend: API + VIN research worker",
+  "description": "RobiCar backend: API + VIN research worker",
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "dev:worker": "tsx watch src/worker.ts",

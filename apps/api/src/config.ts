@@ -36,7 +36,7 @@ const EnvSchema = z.object({
   HF_TOKEN: z.string().optional(),
   AGENT_CONCURRENCY: z.coerce.number().int().min(1).max(50).default(4),
   SMTP_URL: z.string().optional().default(""),
-  MAIL_FROM: z.string().default("Car AI <no-reply@example.com>"),
+  MAIL_FROM: z.string().default("RobiCar <no-reply@example.com>"),
   CORS_ORIGINS: z.string().optional().default(""),
 
   /* Tokens (jetons) to use the AI agent. Tune with the real AdMob revenue. */

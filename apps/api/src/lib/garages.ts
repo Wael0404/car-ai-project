@@ -32,7 +32,7 @@ async function overpass(query: string): Promise<unknown> {
     try {
       const res = await fetch(url, {
         method: "POST",
-        headers: { "content-type": "application/x-www-form-urlencoded", "user-agent": "CarAI/0.1 (garage finder)" },
+        headers: { "content-type": "application/x-www-form-urlencoded", "user-agent": "RobiCar/0.1 (garage finder)" },
         body: new URLSearchParams({ data: query }),
         signal: AbortSignal.timeout(15_000),
       });
