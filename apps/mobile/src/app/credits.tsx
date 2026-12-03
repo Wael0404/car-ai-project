@@ -11,6 +11,7 @@ import { useCredits, type RobiEnergy } from "@/lib/credits";
 import { dateLongFr } from "@/lib/format";
 import { gameFont, radius, space, type, useTheme } from "@/lib/theme";
 import type { Credits as CreditsData, CreditReason } from "@/lib/types";
+import { Backdrop, GameBackground } from "@/components/game";
 
 /** The game panel: always dark, like a game screen, in both themes. */
 const PANEL = "#0B1F2A";
@@ -162,6 +163,7 @@ function CreditsScreen() {
   if (!data && error) {
     return (
       <View style={{ flex: 1, backgroundColor: t.bg, padding: space.lg }}>
+        <GameBackground />
         <RobotGuide mood="alert" title={tr("common.connectionTitle")} action={{ label: tr("common.retry"), onPress: () => void refetch() }}>
           {tr("credits.loadError")}
         </RobotGuide>
@@ -171,6 +173,7 @@ function CreditsScreen() {
   if (!data) {
     return (
       <View style={{ flex: 1, backgroundColor: t.bg, padding: space.lg, gap: space.lg }}>
+        <GameBackground />
         <Skeleton height={340} style={{ borderRadius: radius.lg }} />
         <Skeleton height={160} />
       </View>
@@ -178,8 +181,9 @@ function CreditsScreen() {
   }
 
   return (
+    <Backdrop>
     <ScrollView
-      style={{ flex: 1, backgroundColor: t.bg }}
+      style={{ flex: 1 }}
       contentContainerStyle={{ padding: space.lg, gap: space.lg, paddingBottom: space.xxl * 2 }}
       refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} tintColor={t.primary} />}
     >
@@ -266,6 +270,7 @@ function CreditsScreen() {
         )}
       </Card>
     </ScrollView>
+    </Backdrop>
   );
 }
 

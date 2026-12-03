@@ -367,7 +367,6 @@ function SellEntry({ vehicleId }: { vehicleId: string }) {
 }
 
 function Dashboard({ id }: { id: string }) {
-  const t = useTheme();
   const { data: v, isLoading, error, refetch } = useVehicle(id);
   const maintenance = useMaintenance(id, v?.status === "READY");
   const [tab, setTab] = useState<Tab>("entretien");
@@ -482,7 +481,7 @@ function Dashboard({ id }: { id: string }) {
         ))}
       {tab === "reglages" && <Settings v={v} startOpen={fixRequested || v.status === "FAILED"} onDeleted={() => router.back()} />}
       </Appear>
-      <View style={{ height: space.sm, backgroundColor: t.bg }} />
+      <View style={{ height: space.sm }} />
     </Screen>
   );
 }

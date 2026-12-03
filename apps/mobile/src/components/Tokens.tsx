@@ -5,6 +5,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { AccessibilityInfo, ActivityIndicator, Animated, Easing, Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import Svg, { Circle, Defs, Path, RadialGradient, Stop } from "react-native-svg";
 import { Gem } from "@/components/Gem";
+import { Gradient, Shine } from "@/components/game";
 import { useRobi } from "@/components/RobiToast";
 import { RobiFace, Robot, type RobotMood } from "@/components/Robot";
 import { Card, Txt, type IconName } from "@/components/ui";
@@ -39,8 +40,8 @@ export function useRobiMood(cost?: number, base: RobotMood = "happy") {
 
 /** Game-style counter colors (gold), readable in both themes. */
 const HUD = {
-  light: { bg: "#FFF4E0", border: "#F3C877", text: "#6B3F00" },
-  dark: { bg: "#2E2210", border: "#6B4A14", text: "#FFD38A" },
+  light: { bg: "#FFF4E0", top: "#FFFAEC", bottom: "#FFDF95", border: "#E9B451", text: "#5C3600" },
+  dark: { bg: "#2E2210", top: "#4A3612", bottom: "#271A07", border: "#8A6220", text: "#FFD38A" },
 };
 /** White text on these (contrast >= 4.5:1). */
 const GAIN = "#178045";
@@ -116,10 +117,13 @@ export function TokenBadge({ compact = false }: { compact?: boolean }) {
         borderWidth: 2,
         borderBottomWidth: 4,
         borderColor: c.border,
-        opacity: pressed ? 0.75 : 1,
+        overflow: "hidden",
+        opacity: pressed ? 0.8 : 1,
         transform: [{ scale: pressed ? 0.96 : 1 }],
       })}
     >
+      {/* Shiny gold counter, like a game's currency. */}
+      <Gradient from={c.top} to={c.bottom} />
       <RobiFace size={compact ? 26 : 32} mood={mood} />
       <Gem size={compact ? 16 : 18} />
       <Animated.View style={{ transform: [{ scale: bump }] }}>
@@ -135,8 +139,8 @@ export function TokenBadge({ compact = false }: { compact?: boolean }) {
 /* --------------------------------- Game parts --------------------------------- */
 
 const GAME = {
-  green: { face: "#178045", edge: "#0C4F2A", fg: "#FFFFFF", chip: "rgba(0,0,0,0.22)" },
-  gold: { face: "#FFB547", edge: "#C47A12", fg: "#3D2600", chip: "rgba(255,255,255,0.5)" },
+  green: { face: "#178045", top: "#25A55A", bottom: "#0F6B37", edge: "#0A4524", fg: "#FFFFFF", chip: "rgba(0,0,0,0.22)" },
+  gold: { face: "#FFB547", top: "#FFD978", bottom: "#FFA928", edge: "#C47A12", fg: "#3D2600", chip: "rgba(255,255,255,0.5)" },
 };
 
 /** A chunky game button: 3D edge that sinks when pressed, optional "+1 💎" reward tag. */
@@ -189,8 +193,10 @@ export function GameButton({
               overflow: "hidden",
             }}
           >
+            <Gradient from={c.top} to={c.bottom} />
             {/* shine */}
-            <View pointerEvents="none" style={{ position: "absolute", top: 5, start: 22, end: 22, height: 7, borderRadius: 4, backgroundColor: "rgba(255,255,255,0.22)" }} />
+            <View pointerEvents="none" style={{ position: "absolute", top: 5, start: 22, end: 22, height: 7, borderRadius: 4, backgroundColor: "rgba(255,255,255,0.25)" }} />
+            {!inactive ? <Shine every={3200} /> : null}
             {loading ? (
               <ActivityIndicator color={c.fg} />
             ) : (

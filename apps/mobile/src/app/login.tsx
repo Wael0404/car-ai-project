@@ -10,6 +10,7 @@ import { t as tr, getLang } from "@/i18n";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { space, useTheme } from "@/lib/theme";
+import { GameBackground } from "@/components/game";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -57,6 +58,7 @@ export default function Login() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: t.bg }}>
+      <GameBackground />
       <View style={{ flexDirection: "row", paddingHorizontal: space.lg }}>
         <Pressable
           onPress={() => setLang(getLang() === "ar" ? "fr" : "ar")}

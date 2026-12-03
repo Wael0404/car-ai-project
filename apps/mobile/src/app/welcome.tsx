@@ -9,6 +9,7 @@ import { Button, Txt, type IconName, IconTile } from "@/components/ui";
 import { t as tr, dirIcon, getLang, type TKey } from "@/i18n";
 import { markWelcomeSeen } from "@/lib/onboarding";
 import { space, useTheme } from "@/lib/theme";
+import { GameBackground } from "@/components/game";
 
 // Text keys, translated while rendering (the language can change on this screen).
 const SLIDES: Array<{ mood: RobotMood; title: TKey; text: TKey; points: Array<{ icon: IconName; text: TKey }> }> = [
@@ -56,6 +57,7 @@ export default function Welcome() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: t.bg }}>
+      <GameBackground />
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: space.lg }}>
         <Pressable
           onPress={() => setLang(getLang() === "ar" ? "fr" : "ar")}

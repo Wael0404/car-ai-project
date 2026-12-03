@@ -20,9 +20,10 @@ import {
   type ViewStyle,
 } from "react-native";
 import { Gem } from "@/components/Gem";
+import { GameBackground, Gradient, Shine } from "@/components/game";
 import { t as tr, tp, isRTL } from "@/i18n";
 import { useReduceMotion } from "@/lib/motion";
-import { edge, gameFont, radius, space, type, useTheme, type Theme } from "@/lib/theme";
+import { edge, gameFont, radius, space, type, useColorMode, useTheme, type Theme } from "@/lib/theme";
 
 export type IconName = ComponentProps<typeof Ionicons>["name"];
 
@@ -38,6 +39,7 @@ export function Txt({
   ...props
 }: TextProps & { variant?: Variant; tone?: Tone; style?: StyleProp<TextStyle> }) {
   const t = useTheme();
+  const dark = useColorMode() === "dark";
   const color = {
     default: t.text,
     muted: t.muted,
@@ -47,8 +49,13 @@ export function Txt({
     success: t.success,
     inverse: t.primaryText,
   }[tone];
-  return <Text {...props} style={[type[variant], { color }, style]} />;
+  // Big titles stand out like in a game: a light edge under the letters (dark mode: a shadow).
+  const relief = variant === "display" || variant === "title" ? (dark ? RELIEF_DARK : RELIEF_LIGHT) : null;
+  return <Text {...props} style={[type[variant], { color }, relief, style]} />;
 }
+
+const RELIEF_LIGHT: TextStyle = { textShadowColor: "rgba(255,255,255,0.9)", textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 1 };
+const RELIEF_DARK: TextStyle = { textShadowColor: "rgba(0,0,0,0.5)", textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 2 };
 
 /** Kept for older components. */
 export function Title({ children }: { children: ReactNode }) {
@@ -74,15 +81,21 @@ export function Screen({
   style?: StyleProp<ViewStyle>;
 }) {
   const t = useTheme();
-  if (!scroll) return <View style={[{ flex: 1, backgroundColor: t.bg, padding: space.lg }, style]}>{children}</View>;
+  if (!scroll) {
+    return (
+      <View style={{ flex: 1, backgroundColor: t.bg }}>
+        <GameBackground />
+        <View style={[{ flex: 1, padding: space.lg }, style]}>{children}</View>
+      </View>
+    );
+  }
   return (
-    <ScrollView
-      style={{ flex: 1, backgroundColor: t.bg }}
-      contentContainerStyle={[{ padding: space.lg, gap: space.lg, paddingBottom: space.xxl * 2 }, style]}
-      keyboardShouldPersistTaps="handled"
-    >
-      {children}
-    </ScrollView>
+    <View style={{ flex: 1, backgroundColor: t.bg }}>
+      <GameBackground />
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={[{ padding: space.lg, gap: space.lg, paddingBottom: space.xxl * 2 }, style]} keyboardShouldPersistTaps="handled">
+        {children}
+      </ScrollView>
+    </View>
   );
 }
 
@@ -128,11 +141,14 @@ export function SectionTitle({ children, action }: { children: ReactNode; action
   const t = useTheme();
   return (
     <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: space.sm, gap: space.sm }}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexShrink: 1 }}>
-        <View style={{ width: 6, height: 18, borderRadius: 3, backgroundColor: t.primary }} />
+      <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexShrink: 1, flexGrow: action ? 0 : 1 }}>
+        <View style={{ width: 8, height: 20, borderRadius: 4, overflow: "hidden" }}>
+          <Gradient from={t.primaryTop} to={t.accent} />
+        </View>
         <Txt variant="label" style={{ flexShrink: 1 }}>
           {children}
         </Txt>
+        {action ? null : <View style={{ flex: 1, height: 2, borderRadius: 1, backgroundColor: t.border, marginStart: space.xs }} />}
       </View>
       {action}
     </View>
@@ -164,10 +180,10 @@ export function Button({
   const t = useTheme();
   const inactive = !!(disabled || loading);
   const palette = {
-    primary: { face: t.primary, fg: t.primaryText, border: t.primary, edge: t.primaryEdge, shine: true },
-    secondary: { face: t.primarySoft, fg: t.primary, border: t.primarySoftEdge, edge: t.primarySoftEdge, shine: false },
-    ghost: { face: t.card, fg: t.primary, border: t.border, edge: t.edge, shine: false },
-    danger: { face: t.card, fg: t.danger, border: t.dangerSoftEdge, edge: t.dangerSoftEdge, shine: false },
+    primary: { face: t.primary, fg: t.primaryText, border: t.primaryBottom, edge: t.primaryEdge, shine: true, gradient: [t.primaryTop, t.primaryBottom] as const },
+    secondary: { face: t.primarySoft, fg: t.primary, border: t.primarySoftEdge, edge: t.primarySoftEdge, shine: false, gradient: [t.card, t.primarySoft] as const },
+    ghost: { face: t.card, fg: t.primary, border: t.border, edge: t.edge, shine: false, gradient: null },
+    danger: { face: t.card, fg: t.danger, border: t.dangerSoftEdge, edge: t.dangerSoftEdge, shine: false, gradient: null },
   }[variant];
   const lg = size === "lg";
   const depth = lg ? edge.button : 4;
@@ -193,7 +209,9 @@ export function Button({
               { minHeight: lg ? 52 : 42, backgroundColor: palette.face, borderColor: palette.border, paddingHorizontal: lg ? space.lg : space.md },
             ]}
           >
+            {palette.gradient ? <Gradient from={palette.gradient[0]} to={palette.gradient[1]} /> : null}
             {palette.shine ? <View pointerEvents="none" style={styles.shine} /> : null}
+            {palette.shine && lg && !inactive ? <Shine /> : null}
             {loading ? (
               <ActivityIndicator color={palette.fg} />
             ) : (
@@ -203,7 +221,7 @@ export function Button({
                   numberOfLines={1}
                   adjustsFontSizeToFit
                   minimumFontScale={0.8}
-                  style={{ fontFamily: gameFont.bold, color: palette.fg, fontSize: lg ? 18 : 16, lineHeight: lg ? 26 : 23, flexShrink: 1 }}
+                  style={[{ fontFamily: gameFont.bold, color: palette.fg, fontSize: lg ? 18 : 16, lineHeight: lg ? 26 : 23, flexShrink: 1 }, variant === "primary" && palette.fg === "#FFFFFF" ? LABEL_SHADOW : null]}
                 >
                   {label}
                 </Text>
@@ -235,6 +253,9 @@ export function Button({
     </Pressable>
   );
 }
+
+/** White label on a shiny button: a slight shadow so it reads on every part of the gradient. */
+const LABEL_SHADOW: TextStyle = { textShadowColor: "rgba(0,0,0,0.28)", textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 2 };
 
 /** A round game button with an icon (settings, close...): sinks when pressed. */
 export function IconButton({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
@@ -313,6 +334,7 @@ export function IconTile({ icon, tone = "primary", size = 44 }: { icon: IconName
         justifyContent: "center",
       }}
     >
+      <View pointerEvents="none" style={{ position: "absolute", top: 3, left: "22%", right: "22%", height: Math.max(2, Math.round(size * 0.07)), borderRadius: 2, backgroundColor: "rgba(255,255,255,0.55)" }} />
       <Ionicons name={icon} size={Math.round(size * 0.48)} color={c.fg} />
     </View>
   );
@@ -501,8 +523,10 @@ export function ScrollTabs<T extends string>({
               backgroundColor: active ? t.primary : t.card,
               borderColor: active ? t.primaryEdge : t.border,
               borderBottomColor: active ? t.primaryEdge : t.edge,
+              overflow: "hidden",
             })}
           >
+            {active ? <Gradient from={t.primaryTop} to={t.primaryBottom} /> : null}
             {o.icon ? <Ionicons name={o.icon} size={18} color={active ? t.primaryText : t.muted} /> : null}
             <Text style={{ color: active ? t.primaryText : t.text, fontFamily: gameFont.bold, fontSize: 15, lineHeight: 22 }}>{o.label}</Text>
           </Pressable>
@@ -677,6 +701,11 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderBottomWidth: edge.panel,
     gap: space.md,
+    shadowColor: "#1B2440",
+    shadowOpacity: 0.1,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 5 },
+    elevation: 2,
   },
   buttonFace: {
     borderRadius: radius.lg,

@@ -10,6 +10,15 @@ import { t as tr, type TKey } from "@/i18n";
  */
 const light = {
   bg: "#EAF3F7",
+  /** Screen background gradient (mint to lavender) and the decorative accent. */
+  bgTop: "#CBEFEA",
+  bgBottom: "#ECE9FF",
+  accent: "#7C5CFF",
+  /** Shiny buttons: gradient faces. */
+  primaryTop: "#0C998C",
+  primaryBottom: "#05665F",
+  goldTop: "#FFD978",
+  goldBottom: "#FFA928",
   card: "#FFFFFF",
   surface2: "#E3EDF4",
   text: "#13203A",
@@ -50,6 +59,13 @@ const light = {
 
 const dark: typeof light = {
   bg: "#0B1522",
+  bgTop: "#0B1726",
+  bgBottom: "#1A1238",
+  accent: "#9D86FF",
+  primaryTop: "#43E0D0",
+  primaryBottom: "#1FA698",
+  goldTop: "#FFD978",
+  goldBottom: "#FFA928",
   card: "#152234",
   surface2: "#1D2C40",
   text: "#EEF3F9",

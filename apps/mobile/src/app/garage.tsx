@@ -2,14 +2,16 @@ import { Ionicons } from "@expo/vector-icons";
 import { Link, router, type Href } from "expo-router";
 import { useEffect, useState } from "react";
 import { Animated, Easing, FlatList, Image, Pressable, RefreshControl, View } from "react-native";
-import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { CheckinWidget, WidgetOffer } from "@/components/CheckinWidget";
+import { GameBackground, Gradient } from "@/components/game";
+import { DOCK_HEIGHT, GameDock } from "@/components/GameDock";
 import { WeeklyCheckinCard } from "@/components/Fuel";
 import { RequireAuth } from "@/components/RequireAuth";
 import { useRobi, useRobiBottomInset } from "@/components/RobiToast";
 import { Robot, RobotGuide } from "@/components/Robot";
 import { TokenBadge, tokens, useRobiMood } from "@/components/Tokens";
-import { Appear, Button, Card, IconButton, IconTile, Pill, Skeleton, sunk, Txt } from "@/components/ui";
+import { Appear, Card, IconTile, Pill, Skeleton, sunk, Txt } from "@/components/ui";
 import { t as tr, dirIcon, type TKey } from "@/i18n";
 import { useReduceMotion } from "@/lib/motion";
 import { km, vehicleTitle } from "@/lib/format";
@@ -41,6 +43,7 @@ function VehicleCard({ v }: { v: Vehicle }) {
         {({ pressed }) => (
           <Card padded={false} style={[{ overflow: "hidden" }, sunk(pressed)]}>
             <View style={{ height: 160, backgroundColor: t.surface2, alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
+              {thumb ? null : <Gradient from={t.primarySoft} to={t.card} />}
               {thumb ? (
                 <Image source={{ uri: thumb }} style={{ width: "100%", height: "100%" }} resizeMode="cover" accessibilityIgnoresInvertColors />
               ) : (
@@ -50,6 +53,7 @@ function VehicleCard({ v }: { v: Vehicle }) {
                   <Ionicons name="car-sport" size={72} color={v.color} style={{ textShadowColor: "rgba(0,0,0,0.25)", textShadowRadius: 3, textShadowOffset: { width: 0, height: 2 } }} />
                 </View>
               )}
+              {thumb ? <Gradient from="rgba(10,18,30,0)" to="rgba(10,18,30,0.35)" style={{ top: "55%" }} /> : null}
               {v.status === "PENDING" ? <ScanSweep /> : null}
               {/* Game-card stats on the picture: mileage. */}
               {v.mileageKm !== null && v.status === "READY" ? (
@@ -64,7 +68,8 @@ function VehicleCard({ v }: { v: Vehicle }) {
                 <Txt variant="heading" numberOfLines={1} style={{ flex: 1 }}>
                   {vehicleTitle(v)}
                 </Txt>
-                <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: t.primary, borderBottomWidth: 3, borderBottomColor: t.primaryEdge, alignItems: "center", justifyContent: "center" }}>
+                <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: t.primary, borderBottomWidth: 3, borderBottomColor: t.primaryEdge, alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
+                  <Gradient from={t.primaryTop} to={t.primaryBottom} />
                   <Ionicons name={dirIcon("chevron-forward")} size={20} color={t.primaryText} />
                 </View>
               </View>
@@ -167,10 +172,9 @@ function MarketEntry() {
 
 function GarageList() {
   const t = useTheme();
-  const insets = useSafeAreaInsets();
   const robi = useRobi();
-  // Robi's messages stay above the "Ajouter une voiture" button.
-  useRobiBottomInset(54 + space.md);
+  // Robi's messages stay above the dock and its round button.
+  useRobiBottomInset(DOCK_HEIGHT + space.xl);
   const [tip, setTip] = useState(0);
   // Robi sleeps without tokens, is tired when short, jumps with joy when some arrive.
   const { mood: robiMood, energy, balance, cost } = useRobiMood(undefined, "wave");
@@ -221,6 +225,7 @@ function GarageList() {
 
   return (
     <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: t.bg }}>
+      <GameBackground />
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: space.lg, paddingTop: space.sm, gap: space.md }}>
         <Robot
           size={48}
@@ -246,7 +251,6 @@ function GarageList() {
           </Txt>
         </View>
         <TokenBadge />
-        <IconButton icon="settings-outline" label={tr("screens.garage.settingsLabel")} onPress={() => router.push("/settings")} />
       </View>
 
       {isLoading ? (
@@ -258,7 +262,7 @@ function GarageList() {
         <FlatList
           data={cars}
           keyExtractor={(v) => v.id}
-          contentContainerStyle={{ padding: space.lg, gap: space.lg, paddingBottom: 120 }}
+          contentContainerStyle={{ padding: space.lg, gap: space.lg, paddingBottom: DOCK_HEIGHT + 90 }}
           // The widget has text fields: a tap on "Enregistrer" works with the keyboard open.
           keyboardShouldPersistTaps="handled"
           refreshControl={
@@ -288,9 +292,7 @@ function GarageList() {
 
       <WidgetOffer visible={offer} onClose={() => setOffer(false)} />
 
-      <View style={{ position: "absolute", left: space.lg, right: space.lg, bottom: Math.max(insets.bottom, space.lg) }}>
-        <Button label={tr("screens.garage.addCar")} icon="add-circle-outline" onPress={() => router.push("/add-vehicle")} />
-      </View>
+      <GameDock dueCount={cars.length > 0 ? dueIds.length : 0} />
     </SafeAreaView>
   );
 }

@@ -10,6 +10,7 @@ import { t as tr } from "@/i18n";
 import { ApiError } from "@/lib/api";
 import { useMarketListing } from "@/lib/listings";
 import { gameFont, radius, space, useTheme } from "@/lib/theme";
+import { GameBackground } from "@/components/game";
 
 /** WhatsApp green: the brand color buyers recognise; white text on it is readable (4.5:1). */
 const WHATSAPP = "#0F7A40";
@@ -47,6 +48,7 @@ function MarketDetail({ id }: { id: string }) {
     const gone = q.error instanceof ApiError && q.error.status === 404;
     return (
       <View style={{ flex: 1, backgroundColor: t.bg, padding: space.lg }}>
+        <GameBackground />
         {gone ? (
           <RobotGuide mood="wave">{tr("market.unavailable")}</RobotGuide>
         ) : (
@@ -60,6 +62,7 @@ function MarketDetail({ id }: { id: string }) {
   if (!d) {
     return (
       <View style={{ flex: 1, backgroundColor: t.bg, padding: space.lg, gap: space.lg }}>
+        <GameBackground />
         <Skeleton height={260} style={{ borderRadius: radius.lg }} />
         <Skeleton height={40} width="60%" />
         <Skeleton height={140} />
@@ -71,11 +74,12 @@ function MarketDetail({ id }: { id: string }) {
   const digits = d.phone?.replace(/^\+/, "") ?? "";
   return (
     <SafeAreaView edges={["bottom"]} style={{ flex: 1, backgroundColor: t.bg }}>
+      <GameBackground />
       <Stack.Screen options={{ title: car }} />
       <ScrollView contentContainerStyle={{ padding: space.lg, paddingBottom: space.xxl }}>
         <ListingDetailView data={d} />
       </ScrollView>
-      <View style={{ padding: space.lg, gap: space.sm, borderTopWidth: 0.5, borderTopColor: t.border, backgroundColor: t.bg }}>
+      <View style={{ padding: space.lg, gap: space.sm, borderTopWidth: 2, borderTopColor: t.border, backgroundColor: t.card }}>
         {d.mine ? (
           d.vehicleId ? (
             <Button label={tr("market.manage")} icon="create-outline" onPress={() => router.push({ pathname: "/sell/[vehicleId]", params: { vehicleId: d.vehicleId! } })} />

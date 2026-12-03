@@ -5,6 +5,7 @@ import { Robot } from "@/components/Robot";
 import { useAuth } from "@/lib/auth";
 import { hasSeenWelcome } from "@/lib/onboarding";
 import { useTheme } from "@/lib/theme";
+import { GameBackground } from "@/components/game";
 
 export default function Index() {
   const t = useTheme();
@@ -18,6 +19,7 @@ export default function Index() {
   if (status === "loading" || seen === null) {
     return (
       <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: t.bg }}>
+        <GameBackground />
         <Robot size={96} mood="thinking" />
       </View>
     );

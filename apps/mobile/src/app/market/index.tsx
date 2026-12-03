@@ -8,6 +8,7 @@ import { Field, Skeleton } from "@/components/ui";
 import { t as tr } from "@/i18n";
 import { useMarket } from "@/lib/listings";
 import { space, useTheme } from "@/lib/theme";
+import { Backdrop } from "@/components/game";
 
 /** "Voitures à vendre": every car put on sale by the app's users, newest first. */
 function MarketScreen() {
@@ -37,8 +38,9 @@ function MarketScreen() {
   );
 
   return (
+    <Backdrop>
     <FlatList
-      style={{ flex: 1, backgroundColor: t.bg }}
+      style={{ flex: 1 }}
       contentContainerStyle={{ padding: space.lg, paddingBottom: space.xxl * 2 }}
       data={items}
       keyExtractor={(i) => i.id}
@@ -67,6 +69,7 @@ function MarketScreen() {
       }
       ListFooterComponent={market.isFetchingNextPage ? <ActivityIndicator style={{ marginTop: space.lg }} color={t.primary} /> : undefined}
     />
+    </Backdrop>
   );
 }
 

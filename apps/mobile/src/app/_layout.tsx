@@ -42,7 +42,7 @@ function AppStack() {
       <NavigationBar style={mode === "dark" ? "light" : "dark"} />
       <Stack
         screenOptions={{
-          headerStyle: { backgroundColor: t.bg },
+          headerStyle: { backgroundColor: t.bgTop },
           headerTintColor: t.text,
           headerTitleStyle: { fontFamily: gameFont.bold, fontSize: 20 },
           headerTitleAlign: isRTL ? "center" : undefined,

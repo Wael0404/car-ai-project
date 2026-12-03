@@ -17,6 +17,7 @@ import type { OwnerHints } from "@/lib/types";
 import { useAddVehicle } from "@/lib/vehicles";
 import { useRobi } from "@/components/RobiToast";
 import { normalizeVin, vinError } from "@/lib/vin";
+import { GameBackground } from "@/components/game";
 
 const STEPS: TKey[] = ["screens.addVehicle.steps.vin", "screens.addVehicle.steps.card", "screens.addVehicle.steps.color"];
 
@@ -84,6 +85,7 @@ function AddVehicleForm() {
 
   return (
     <SafeAreaView edges={["bottom"]} style={{ flex: 1, backgroundColor: t.bg }}>
+      <GameBackground />
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.xl }} keyboardShouldPersistTaps="handled">
           <Progress step={step} />
@@ -157,7 +159,7 @@ function AddVehicleForm() {
           )}
         </ScrollView>
 
-        <View style={{ padding: space.lg, gap: space.sm, borderTopWidth: 0.5, borderTopColor: t.border, backgroundColor: t.bg }}>
+        <View style={{ padding: space.lg, gap: space.sm, borderTopWidth: 2, borderTopColor: t.border, backgroundColor: t.card }}>
           {step === 0 && <Button label={tr("common.continue")} icon={dirIcon("arrow-forward")} onPress={() => setStep(1)} disabled={!vinReady} />}
           {step === 1 && (
             <>

@@ -32,6 +32,7 @@ import {
 import { radius, space, useTheme } from "@/lib/theme";
 import type { CarCondition, EquipmentKey, Gearbox, MyListing, Vehicle } from "@/lib/types";
 import { useVehicle } from "@/lib/vehicles";
+import { Backdrop, GameBackground } from "@/components/game";
 
 const STEPS: TKey[] = ["sell.steps.price", "sell.steps.photos", "sell.steps.ad", "sell.steps.publish"];
 const CONDITIONS: { value: CarCondition; icon: "star" | "thumbs-up" | "hand-left" | "construct" }[] = [
@@ -78,7 +79,7 @@ function Progress({ step }: { step: number }) {
 /** Bottom bar of the wizard: main action, then "Retour". */
 function BottomBar({ children }: { children: ReactNode }) {
   const t = useTheme();
-  return <View style={{ padding: space.lg, gap: space.sm, borderTopWidth: 0.5, borderTopColor: t.border, backgroundColor: t.bg }}>{children}</View>;
+  return <View style={{ padding: space.lg, gap: space.sm, borderTopWidth: 2, borderTopColor: t.border, backgroundColor: t.card }}>{children}</View>;
 }
 
 /* ------------------------------ Step 1: price ------------------------------ */
@@ -560,6 +561,7 @@ function SellScreen({ vehicleId }: { vehicleId: string }) {
   if (vehicle.isLoading || listing.isLoading || !vehicle.data || step === null) {
     return (
       <View style={{ flex: 1, backgroundColor: t.bg, padding: space.lg, gap: space.lg }}>
+        <GameBackground />
         <Skeleton height={16} />
         <Skeleton height={110} />
         <Skeleton height={260} />
@@ -570,16 +572,18 @@ function SellScreen({ vehicleId }: { vehicleId: string }) {
 
   if (l && l.status !== "DRAFT" && !editing) {
     return (
-      <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ padding: space.lg, gap: space.lg, paddingBottom: space.xxl * 2 }}>
-        <Manage
-          v={v}
-          l={l}
-          onEdit={() => {
-            setEditing(true);
-            setStep(2);
-          }}
-        />
-      </ScrollView>
+      <Backdrop>
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: space.lg, gap: space.lg, paddingBottom: space.xxl * 2 }}>
+          <Manage
+            v={v}
+            l={l}
+            onEdit={() => {
+              setEditing(true);
+              setStep(2);
+            }}
+          />
+        </ScrollView>
+      </Backdrop>
     );
   }
 
@@ -593,6 +597,7 @@ function SellScreen({ vehicleId }: { vehicleId: string }) {
 
   return (
     <SafeAreaView edges={["bottom"]} style={{ flex: 1, backgroundColor: t.bg }}>
+      <GameBackground />
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.lg, paddingBottom: space.xxl }} keyboardShouldPersistTaps="handled">
           <Progress step={step} />
