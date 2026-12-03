@@ -280,6 +280,14 @@ model CarListing {
   /// Normalised "+216XXXXXXXX", shown to buyers once published.
   phone          String?        @db.VarChar(16)
   views          Int            @default(0)
+  /// The car when published, for the market filters (see src/lib/marketFilters.ts).
+  carMake        String?        @db.VarChar(60)
+  carModel       String?        @db.VarChar(80)
+  carYear        Int?
+  /// Essence | Diesel | Hybride | Électrique | GPL
+  carFuel        String?        @db.VarChar(12)
+  /// manual | automatic
+  carGearbox     String?        @db.VarChar(12)
   photos         ListingPhoto[]
   publishedAt    DateTime?
   soldAt         DateTime?
@@ -287,6 +295,7 @@ model CarListing {
   updatedAt      DateTime       @updatedAt
 
   @@index([status, publishedAt])
+  @@index([status, priceTnd])
   @@index([userId])
 }
 

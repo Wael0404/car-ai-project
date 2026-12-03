@@ -417,6 +417,27 @@ export interface MyListing {
   missing: ("photos" | "ad" | "price" | "phone")[];
 }
 
+/** Order of the cars in "Voitures à vendre". */
+export type MarketSort = "recent" | "price_asc" | "price_desc" | "km_asc" | "year_desc";
+
+/** What buyers filter "Voitures à vendre" on (none set = every car). */
+export interface MarketFilters {
+  make?: string;
+  city?: string;
+  /** Essence | Diesel | Hybride | Électrique | GPL */
+  fuel?: string;
+  gearbox?: Gearbox;
+  priceMax?: number;
+  yearMin?: number;
+  kmMax?: number;
+}
+
+/** A make or a city on sale right now, and how many cars. */
+export interface MarketFacet {
+  value: string;
+  count: number;
+}
+
 /** A car for sale in "Voitures à vendre". */
 export interface MarketCard {
   id: string;

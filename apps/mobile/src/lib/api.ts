@@ -7,7 +7,10 @@ import type {
   LockedPrices,
   Maintenance,
   MarketCard,
+  MarketFacet,
+  MarketFilters,
   MarketListing,
+  MarketSort,
   MyListing,
   PhotoSlot,
   CarCondition,
@@ -155,6 +158,16 @@ async function request<T>(path: string, init: RequestOptions = {}): Promise<T> {
   return parse<T>(res);
 }
 
+/** The search and the filters in use, as query parameters. */
+function marketParams(q: string, filters: MarketFilters): URLSearchParams {
+  const params = new URLSearchParams();
+  if (q) params.set("q", q);
+  for (const [key, value] of Object.entries(filters)) {
+    if (value !== undefined && value !== "") params.set(key, String(value));
+  }
+  return params;
+}
+
 export const api = {
   async requestCode(email: string) {
     await parse(await rawRequest("/auth/code", { method: "POST", body: JSON.stringify({ email }) }));
@@ -234,13 +247,18 @@ export const api = {
   unpublishListing: (id: string) => request<MyListing>(`/vehicles/${id}/listing/unpublish`, { method: "POST", body: "{}" }),
   markListingSold: (id: string) => request<MyListing>(`/vehicles/${id}/listing/sold`, { method: "POST", body: "{}" }),
   deleteListing: (id: string) => request<void>(`/vehicles/${id}/listing`, { method: "DELETE" }),
-  getMarket: (cursor: string | null, q: string) => {
-    const params = new URLSearchParams();
+  getMarket: (cursor: string | null, q: string, filters: MarketFilters, sort: MarketSort) => {
+    const params = marketParams(q, filters);
+    if (sort !== "recent") params.set("sort", sort);
     if (cursor) params.set("cursor", cursor);
-    if (q) params.set("q", q);
     const qs = params.toString();
-    return request<{ items: MarketCard[]; nextCursor: string | null }>(`/market${qs ? `?${qs}` : ""}`);
+    return request<{ items: MarketCard[]; nextCursor: string | null; total: number | null }>(`/market${qs ? `?${qs}` : ""}`);
   },
+  getMarketCount: (q: string, filters: MarketFilters) => {
+    const qs = marketParams(q, filters).toString();
+    return request<{ total: number }>(`/market/count${qs ? `?${qs}` : ""}`);
+  },
+  getMarketFacets: () => request<{ makes: MarketFacet[]; cities: MarketFacet[] }>("/market/facets"),
   getMarketListing: (id: string) => request<MarketListing>(`/market/${id}`),
 
   // Weekly check-in (odometer + fuel) and consumption.

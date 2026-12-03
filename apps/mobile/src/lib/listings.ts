@@ -1,9 +1,9 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import { getLang } from "@/i18n";
 import { api, type EstimateInput, type ListingInput } from "./api";
-import type { MyListing, PhotoSlot } from "./types";
+import type { MarketFilters, MarketSort, MyListing, PhotoSlot } from "./types";
 
 /**
  * Selling a car: the owner's listing (estimate, real photos, ad, publishing)
@@ -66,15 +66,22 @@ export function useDeleteListing(vehicleId: string) {
   });
 }
 
-export function useMarket(q: string) {
+export function useMarket(q: string, filters: MarketFilters, sort: MarketSort) {
   return useInfiniteQuery({
-    queryKey: ["market", q],
-    queryFn: ({ pageParam }) => api.getMarket(pageParam, q),
+    queryKey: ["market", "list", q, filters, sort],
+    queryFn: ({ pageParam }) => api.getMarket(pageParam, q, filters, sort),
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.nextCursor,
     staleTime: 30_000,
   });
 }
+
+/** How many cars match, while the buyer picks filters (the last number stays shown while counting). */
+export const useMarketCount = (q: string, filters: MarketFilters) =>
+  useQuery({ queryKey: ["market", "count", q, filters], queryFn: () => api.getMarketCount(q, filters), placeholderData: keepPreviousData, staleTime: 30_000 });
+
+/** The makes and cities on sale right now. */
+export const useMarketFacets = () => useQuery({ queryKey: ["market", "facets"], queryFn: api.getMarketFacets, staleTime: 60_000 });
 
 export const useMarketListing = (id: string) => useQuery({ queryKey: ["market", "listing", id], queryFn: () => api.getMarketListing(id) });
 

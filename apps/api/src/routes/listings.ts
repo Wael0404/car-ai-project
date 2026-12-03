@@ -9,11 +9,14 @@ import { prisma } from "../lib/db.js";
 import { assetUrl } from "../lib/model3d.js";
 import { normalizePhone } from "../lib/phone.js";
 import { EQUIPMENT_KEYS } from "../lib/equipment.js";
+import { FUELS, type Fuel } from "../lib/fuel.js";
+import { mergeFacets } from "../lib/marketFilters.js";
 import { enqueueListingJob } from "../lib/queue.js";
 import {
   deleteListingPhoto,
   deleteListingPhotos,
   encodeListingPhoto,
+  marketSnapshot,
   MAX_PHOTOS,
   saleCarOf,
   storeListingPhoto,
@@ -68,10 +71,78 @@ const PhotoBody = z.object({
   image: z.string().min(100).max(11_000_000),
   lang: z.enum(["fr", "ar"]).default("fr"),
 });
-const MarketQuery = z.object({
-  cursor: z.iso.datetime().optional(),
+/** What buyers can filter "Voitures à vendre" on. */
+const MarketFilters = z.object({
   q: z.string().trim().max(40).optional(),
+  make: z.string().trim().max(60).optional(),
+  city: z.string().trim().max(40).optional(),
+  fuel: z.enum(FUELS as [Fuel, ...Fuel[]]).optional(),
+  gearbox: z.enum(["manual", "automatic"]).optional(),
+  priceMin: z.coerce.number().int().min(0).max(5_000_000).optional(),
+  priceMax: z.coerce.number().int().min(0).max(5_000_000).optional(),
+  yearMin: z.coerce.number().int().min(1950).max(2100).optional(),
+  kmMax: z.coerce.number().int().min(0).max(2_000_000).optional(),
 });
+type MarketFilters = z.infer<typeof MarketFilters>;
+const SORTS = ["recent", "price_asc", "price_desc", "km_asc", "year_desc"] as const;
+const MarketQuery = MarketFilters.extend({
+  sort: z.enum(SORTS).default("recent"),
+  /** How many cards the app already shows (an older app sent a date: start over). */
+  cursor: z.coerce.number().int().min(0).max(10_000).optional().catch(undefined),
+});
+const MARKET_PAGE = 20;
+/** The id comes last so that cars with the same price or year keep their order between pages. */
+const MARKET_ORDER: Record<(typeof SORTS)[number], Prisma.CarListingOrderByWithRelationInput[]> = {
+  recent: [{ publishedAt: "desc" }, { id: "desc" }],
+  price_asc: [{ priceTnd: "asc" }, { id: "asc" }],
+  price_desc: [{ priceTnd: "desc" }, { id: "desc" }],
+  km_asc: [{ mileageKm: { sort: "asc", nulls: "last" } }, { id: "asc" }],
+  year_desc: [{ carYear: { sort: "desc", nulls: "last" } }, { id: "desc" }],
+};
+
+/** Published listings matching the buyer's search and filters. */
+function marketWhere(f: MarketFilters): Prisma.CarListingWhereInput {
+  const and: Prisma.CarListingWhereInput[] = [{ status: "PUBLISHED" }];
+  if (f.make) and.push({ carMake: { equals: f.make, mode: "insensitive" } });
+  if (f.city) and.push({ city: { equals: f.city, mode: "insensitive" } });
+  if (f.fuel) and.push({ carFuel: f.fuel });
+  if (f.gearbox) and.push({ carGearbox: f.gearbox });
+  if (f.priceMin !== undefined) and.push({ priceTnd: { gte: f.priceMin } });
+  if (f.priceMax !== undefined) and.push({ priceTnd: { lte: f.priceMax } });
+  if (f.yearMin !== undefined) and.push({ carYear: { gte: f.yearMin } });
+  if (f.kmMax !== undefined) and.push({ mileageKm: { lte: f.kmMax } });
+  if (f.q) {
+    and.push({
+      OR: [
+        { title: { contains: f.q, mode: "insensitive" } },
+        { city: { contains: f.q, mode: "insensitive" } },
+        { carMake: { contains: f.q, mode: "insensitive" } },
+        { carModel: { contains: f.q, mode: "insensitive" } },
+        { vehicle: { spec: { make: { contains: f.q, mode: "insensitive" } } } },
+        { vehicle: { spec: { model: { contains: f.q, mode: "insensitive" } } } },
+      ],
+    });
+  }
+  return { AND: and };
+}
+
+let snapshotsChecked = false;
+/** Listings published before the market filters existed get their car's details, once per server start. */
+async function fillMarketSnapshots() {
+  if (snapshotsChecked) return;
+  snapshotsChecked = true;
+  try {
+    const rows = await prisma.carListing.findMany({
+      where: { status: "PUBLISHED", carMake: null, carModel: null, carYear: null, carFuel: null },
+      include: { vehicle: { include: { spec: true } } },
+      take: 1000,
+    });
+    for (const r of rows) await prisma.carListing.update({ where: { id: r.id }, data: marketSnapshot(r.vehicle, r) });
+  } catch (err) {
+    snapshotsChecked = false;
+    throw err;
+  }
+}
 
 const noCredits = (err: NotEnoughCredits) => ({ error: "Pas assez de jetons.", code: "NO_CREDITS", needed: err.needed, balance: err.balance });
 
@@ -184,6 +255,7 @@ export async function listingRoutes(app: FastifyInstance) {
       data: { ...rest, ...(phone ? { phone } : body.phone === "" ? { phone: null } : {}) },
       include: { photos: { orderBy: { createdAt: "asc" } } },
     });
+    if (updated.status === "PUBLISHED") await prisma.carListing.update({ where: { id: updated.id }, data: marketSnapshot(vehicle, updated) });
     return ownerDto(updated);
   });
 
@@ -283,14 +355,20 @@ export async function listingRoutes(app: FastifyInstance) {
   /** Puts the car on sale: every user of the app can see it and call. */
   app.post("/vehicles/:id/listing/publish", async (req, reply) => {
     const { id } = IdParams.parse(req.params);
-    if (!(await ownedVehicle(id, req.user.sub))) return reply.code(404).send({ error: "Véhicule introuvable." });
+    const vehicle = await ownedVehicle(id, req.user.sub);
+    if (!vehicle) return reply.code(404).send({ error: "Véhicule introuvable." });
     const listing = await loadListing(id);
     if (!listing) return reply.code(404).send({ error: "Annonce introuvable." });
     const missing = missingToPublish(listing);
     if (missing.length > 0) return reply.code(400).send({ error: "L'annonce n'est pas complète.", code: "INCOMPLETE", missing });
     const updated = await prisma.carListing.update({
       where: { id: listing.id },
-      data: { status: "PUBLISHED", publishedAt: listing.status === "PUBLISHED" ? listing.publishedAt : new Date(), soldAt: null },
+      data: {
+        status: "PUBLISHED",
+        publishedAt: listing.status === "PUBLISHED" ? listing.publishedAt : new Date(),
+        soldAt: null,
+        ...marketSnapshot(vehicle, listing),
+      },
       include: { photos: { orderBy: { createdAt: "asc" } } },
     });
     return ownerDto(updated);
@@ -366,30 +444,40 @@ export async function listingRoutes(app: FastifyInstance) {
     };
   }
 
-  /** Published listings, newest first, 20 per page (cursor = publishedAt of the last one). */
+  /**
+   * Published listings matching the search and the filters, 20 per page
+   * (cursor = how many cards the app already shows). The first page also
+   * says how many cars match.
+   */
   app.get("/market", async (req) => {
-    const { cursor, q } = MarketQuery.parse(req.query);
-    const rows = await prisma.carListing.findMany({
-      where: {
-        status: "PUBLISHED",
-        ...(cursor ? { publishedAt: { lt: new Date(cursor) } } : {}),
-        ...(q
-          ? {
-              OR: [
-                { title: { contains: q, mode: "insensitive" } },
-                { city: { contains: q, mode: "insensitive" } },
-                { vehicle: { spec: { make: { contains: q, mode: "insensitive" } } } },
-                { vehicle: { spec: { model: { contains: q, mode: "insensitive" } } } },
-              ],
-            }
-          : {}),
-      },
-      include: marketInclude,
-      orderBy: { publishedAt: "desc" },
-      take: 20,
-    });
+    await fillMarketSnapshots();
+    const { cursor = 0, sort, ...filters } = MarketQuery.parse(req.query);
+    const where = marketWhere(filters);
+    const [rows, total] = await Promise.all([
+      prisma.carListing.findMany({ where, include: marketInclude, orderBy: MARKET_ORDER[sort], skip: cursor, take: MARKET_PAGE }),
+      cursor === 0 ? prisma.carListing.count({ where }) : Promise.resolve(null),
+    ]);
     const items = rows.map((r) => cardDto(r, req.user.sub));
-    return { items, nextCursor: rows.length === 20 ? rows[rows.length - 1]!.publishedAt?.toISOString() ?? null : null };
+    return { items, nextCursor: rows.length === MARKET_PAGE ? String(cursor + MARKET_PAGE) : null, total };
+  });
+
+  /** How many cars match, for "Voir 12 voitures" while the buyer picks filters. */
+  app.get("/market/count", async (req) => {
+    await fillMarketSnapshots();
+    return { total: await prisma.carListing.count({ where: marketWhere(MarketFilters.parse(req.query)) }) };
+  });
+
+  /** The makes and cities on sale right now, to pick from in the filters. */
+  app.get("/market/facets", async () => {
+    await fillMarketSnapshots();
+    const [makes, cities] = await Promise.all([
+      prisma.carListing.groupBy({ by: ["carMake"], where: { status: "PUBLISHED", carMake: { not: null } }, _count: { _all: true } }),
+      prisma.carListing.groupBy({ by: ["city"], where: { status: "PUBLISHED", city: { not: null } }, _count: { _all: true } }),
+    ]);
+    return {
+      makes: mergeFacets(makes.map((m) => ({ value: m.carMake, count: m._count._all }))),
+      cities: mergeFacets(cities.map((c) => ({ value: c.city, count: c._count._all }))),
+    };
   });
 
   /** One listing as buyers see it: photos, ad, phone, and the service book kept in the app. */

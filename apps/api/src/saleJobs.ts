@@ -11,6 +11,7 @@ import { prisma } from "./lib/db.js";
 import { equipmentLabels, GEARBOXES, type Gearbox } from "./lib/equipment.js";
 import { vehicleFuel } from "./lib/fuel.js";
 import { parseRegistrationDate } from "./lib/maintenance.js";
+import { gearboxKind, makeName } from "./lib/marketFilters.js";
 import { MODELS_DIR } from "./lib/model3d.js";
 import type { ListingJobData } from "./lib/queue.js";
 
@@ -57,6 +58,20 @@ export function saleCarOf(
     city: listing.city,
     extras: listing.extras,
     equipment: equipmentLabels(listing.equipment),
+  };
+}
+
+/** What the market filters on, saved with the listing when it is published or edited. */
+export function marketSnapshot(v: VehicleForSale, listing: Parameters<typeof saleCarOf>[1]) {
+  const p = (v.spec.status === "READY" ? v.spec.data : null) as VehicleProfile | null;
+  const car = saleCarOf(v, listing);
+  const make = p?.make ?? v.declaredMake;
+  return {
+    carMake: make ? makeName(make).slice(0, 60) : null,
+    carModel: car.model.trim().slice(0, 80) || null,
+    carYear: car.year,
+    carFuel: car.fuel,
+    carGearbox: gearboxKind(listing.gearbox, p?.transmission),
   };
 }
 
