@@ -3,6 +3,7 @@ import { Link, router, type Href } from "expo-router";
 import { useEffect, useState } from "react";
 import { Animated, Easing, FlatList, Image, Pressable, RefreshControl, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { WeeklyCheckinCard } from "@/components/Fuel";
 import { RequireAuth } from "@/components/RequireAuth";
 import { useRobi, useRobiBottomInset } from "@/components/RobiToast";
 import { Robot, RobotGuide } from "@/components/Robot";
@@ -13,6 +14,7 @@ import { useReduceMotion } from "@/lib/motion";
 import { km, vehicleTitle } from "@/lib/format";
 import { gameFont, radius, space, useTheme } from "@/lib/theme";
 import type { Vehicle } from "@/lib/types";
+import { useCheckins } from "@/lib/fuelLog";
 import { useVehicles } from "@/lib/vehicles";
 
 /** A real picture of the car when we have one, else its colour. */
@@ -169,6 +171,8 @@ function GarageList() {
   // Robi sleeps without tokens, is tired when short, jumps with joy when some arrive.
   const { mood: robiMood, energy, balance, cost } = useRobiMood(undefined, "wave");
   const { data, isLoading, isRefetching, refetch, error } = useVehicles();
+  const checkins = useCheckins();
+  const dueIds = (checkins.data?.items ?? []).filter((i) => i.due).map((i) => i.vehicleId);
   const cars = data ?? [];
   const pending = cars.find((c) => c.status === "PENDING");
   const noMileage = cars.find((c) => c.status === "READY" && c.mileageKm === null);
@@ -235,8 +239,22 @@ function GarageList() {
           data={cars}
           keyExtractor={(v) => v.id}
           contentContainerStyle={{ padding: space.lg, gap: space.lg, paddingBottom: 120 }}
-          refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} tintColor={t.primary} />}
-          ListHeaderComponent={guide}
+          refreshControl={
+            <RefreshControl
+              refreshing={isRefetching}
+              onRefresh={() => {
+                void refetch();
+                void checkins.refetch();
+              }}
+              tintColor={t.primary}
+            />
+          }
+          ListHeaderComponent={
+            <View style={{ gap: space.lg }}>
+              {guide}
+              {cars.length > 0 ? <WeeklyCheckinCard dueIds={dueIds} /> : null}
+            </View>
+          }
           ListFooterComponent={<MarketEntry />}
           renderItem={({ item, index }) => (
             <Appear index={index + 1}>

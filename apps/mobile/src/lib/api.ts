@@ -11,7 +11,9 @@ import type {
   MyListing,
   PhotoSlot,
   CarCondition,
+  CheckinStatus,
   EquipmentKey,
+  FuelLog,
   Gearbox,
   OilLog,
   OwnerHints,
@@ -240,7 +242,21 @@ export const api = {
     return request<{ items: MarketCard[]; nextCursor: string | null }>(`/market${qs ? `?${qs}` : ""}`);
   },
   getMarketListing: (id: string) => request<MarketListing>(`/market/${id}`),
+
+  // Weekly check-in (odometer + fuel) and consumption.
+  getCheckins: () => request<{ items: CheckinStatus[] }>("/checkins"),
+  getFuelLog: (id: string) => request<FuelLog>(`/vehicles/${id}/fuel-log`),
+  addCheckin: (id: string, input: CheckinInput) => request<FuelLog>(`/vehicles/${id}/fuel-log`, { method: "POST", body: JSON.stringify(input) }),
+  deleteCheckin: (id: string, entryId: string) => request<FuelLog>(`/vehicles/${id}/fuel-log/${entryId}`, { method: "DELETE" }),
 };
+
+/** This week's check-in: the odometer, and the fuel put in since the last one (liters or dinars). */
+export interface CheckinInput {
+  odometerKm: number;
+  liters?: number;
+  amountTnd?: number;
+  priceTnd?: number;
+}
 
 /** What the owner types on their listing (all optional; "" clears the phone). */
 export interface ListingInput {

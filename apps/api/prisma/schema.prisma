@@ -59,6 +59,7 @@ model Vehicle {
   maintenanceRecords MaintenanceRecord[]
   events             VehicleEvent[]
   listing            CarListing?
+  fuelEntries        FuelEntry[]
   createdAt          DateTime            @default(now())
   updatedAt          DateTime            @updatedAt
 
@@ -304,4 +305,37 @@ model ListingPhoto {
   createdAt DateTime   @default(now())
 
   @@index([listingId])
+}
+
+/// Weekly check-in by the owner: the odometer reading and the fuel put in
+/// the tank since the previous check-in. Gives the real consumption.
+model FuelEntry {
+  id         String   @id @default(uuid()) @db.Uuid
+  vehicleId  String   @db.Uuid
+  vehicle    Vehicle  @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  odometerKm Int
+  /// Fuel put in since the previous check-in (liters); 0 when none.
+  liters     Float
+  /// What the owner paid (TND), when an amount was typed instead of liters.
+  amountTnd  Float?
+  /// Price per liter used to turn the amount into liters (TND).
+  priceTnd   Float?
+  fuel       String   @db.VarChar(20)
+  createdAt  DateTime @default(now())
+
+  @@index([vehicleId, createdAt])
+}
+
+/// Normal consumption of one car version (L/100 km), given once by the AI
+/// and shared by every owner of that version; compared with the measured one.
+model FuelNorm {
+  /// Maintenance key of the version + fuel.
+  key       String     @id @db.VarChar(270)
+  status    PlanStatus @default(PENDING)
+  /// { officialL100, lowL100, highL100, confidence }
+  data      Json?
+  error     String?
+  attempts  Int        @default(0)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
 }

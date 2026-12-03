@@ -26,12 +26,15 @@ import { BackButton, Txt } from "@/components/ui";
 import { t as tr } from "@/i18n";
 import { ApiError } from "@/lib/api";
 import { AuthProvider } from "@/lib/auth";
+import { useReminderLinks } from "@/lib/reminders";
 import { gameFont, useColorMode, useTheme } from "@/lib/theme";
 
 function AppStack() {
   const t = useTheme();
   const mode = useColorMode();
   const { isRTL } = useLanguage();
+  // The weekly notification opens "Point de la semaine".
+  useReminderLinks();
   return (
     <>
       <StatusBar style={mode === "dark" ? "light" : "dark"} />
@@ -79,6 +82,7 @@ function AppStack() {
         <Stack.Screen name="sell/[vehicleId]" options={{ title: tr("sell.title") }} />
         <Stack.Screen name="market/index" options={{ title: tr("market.title") }} />
         <Stack.Screen name="market/[id]" options={{ title: "" }} />
+        <Stack.Screen name="checkin" options={{ title: tr("fuel.checkin.title") }} />
       </Stack>
       {/* "+1 💎, Robi est rechargé !" after a video, above every screen. */}
       <TokenRewardHost />

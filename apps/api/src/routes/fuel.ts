@@ -1,0 +1,245 @@
+import type { FastifyInstance, FastifyBaseLogger } from "fastify";
+import { z } from "zod";
+import { fuelNormFor, type NormCar } from "../agent/fuelNormAgent.js";
+import type { VehicleProfile } from "../agent/schema.js";
+import { computeConsumption, estimateNorm, judge, PUMP_PRICE_TND, saneNorm, type Norm } from "../lib/consumption.js";
+import { prisma } from "../lib/db.js";
+import { vehicleFuel, type Fuel } from "../lib/fuel.js";
+import { logEvent } from "../lib/history.js";
+import { maintenanceKey } from "../maintenanceJobs.js";
+import type { Prisma } from "../generated/prisma/client.js";
+
+const IdParams = z.object({ id: z.uuid() });
+const EntryParams = z.object({ id: z.uuid(), entryId: z.uuid() });
+
+const CheckinBody = z
+  .object({
+    odometerKm: z.number().int().min(0).max(2_000_000),
+    /** Fuel put in since the last check-in, in liters... */
+    liters: z.number().min(0).max(400).optional(),
+    /** ...or what it cost (TND), turned into liters with the price per liter. */
+    amountTnd: z.number().min(0).max(5000).optional(),
+    priceTnd: z.number().min(0.3).max(10).optional(),
+  })
+  .refine((b) => b.liters === undefined || b.amountTnd === undefined, { message: "Litres ou montant, pas les deux." });
+
+/** A week of check-ins: the reminder shows again after 6 days. */
+const DUE_AFTER_MS = 6 * 86_400_000;
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+type VehicleRow = Prisma.VehicleGetPayload<{ include: { spec: true } }>;
+
+function profileOf(v: VehicleRow): VehicleProfile | null {
+  return v.spec.status === "READY" ? (v.spec.data as unknown as VehicleProfile | null) : null;
+}
+
+function fuelOf(v: VehicleRow): Fuel | null {
+  return vehicleFuel(v.declaredFuel, profileOf(v)?.engine?.fuelType);
+}
+
+/* ------------------------------ Normal consumption ------------------------------ */
+
+const running = new Set<string>();
+
+/** Asks the AI once per car version (in the background); the estimate is shown meanwhile. */
+function startNorm(key: string, car: NormCar, log: FastifyBaseLogger) {
+  if (running.has(key)) return;
+  running.add(key);
+  void (async () => {
+    try {
+      await prisma.fuelNorm.upsert({ where: { key }, update: { status: "PENDING", error: null, attempts: { increment: 1 } }, create: { key, attempts: 1 } });
+      const ai = await fuelNormFor(car);
+      const norm = { officialL100: ai.officialL100, lowL100: ai.lowL100, highL100: ai.highL100 };
+      if (!saneNorm(norm)) throw new Error(`Implausible norm ${JSON.stringify(norm)}`);
+      await prisma.fuelNorm.update({ where: { key }, data: { status: "READY", data: { ...norm, confidence: ai.confidence } } });
+      log.info({ key, ...norm }, "Fuel norm ready");
+    } catch (err) {
+      log.warn({ key, err: (err as Error).message }, "Fuel norm failed");
+      await prisma.fuelNorm.update({ where: { key }, data: { status: "FAILED", error: (err as Error).message.slice(0, 500) } }).catch(() => {});
+    } finally {
+      running.delete(key);
+    }
+  })();
+}
+
+async function normFor(v: VehicleRow, fuel: Fuel | null, log: FastifyBaseLogger): Promise<{ norm: Norm | null; pending: boolean }> {
+  const p = profileOf(v);
+  const estimate = estimateNorm(
+    {
+      displacementL: p?.engine?.displacementL ?? null,
+      powerHp: p?.engine?.powerHp ?? null,
+      bodyType: p?.bodyType ?? null,
+      modelYear: p?.modelYear ?? null,
+      transmission: p?.transmission ?? null,
+    },
+    fuel,
+  );
+  if (!estimate || !p || !fuel) return { norm: estimate, pending: false };
+  const base = maintenanceKey(p);
+  if (!base || !p.make || !p.model) return { norm: estimate, pending: false };
+  const key = `${base}|${fuel.toLowerCase()}`.slice(0, 270);
+
+  const row = await prisma.fuelNorm.findUnique({ where: { key } });
+  if (row?.status === "READY" && row.data) {
+    const d = row.data as { officialL100: number | null; lowL100: number; highL100: number };
+    return { norm: { officialL100: d.officialL100, lowL100: d.lowL100, highL100: d.highL100, source: "ai" }, pending: false };
+  }
+  const age = row ? Date.now() - row.updatedAt.getTime() : Infinity;
+  const stuck = row?.status === "PENDING" && age > 5 * 60_000;
+  const retry = row?.status === "FAILED" && row.attempts < 3 && age > 10 * 60_000;
+  if (!row || stuck || retry) {
+    startNorm(
+      key,
+      {
+        make: p.make,
+        model: p.model,
+        generation: p.generation,
+        modelYear: p.modelYear,
+        engine: p.engine?.description ?? null,
+        displacementL: p.engine?.displacementL ?? null,
+        powerHp: p.engine?.powerHp ?? null,
+        fuel,
+        transmission: p.transmission,
+        bodyType: p.bodyType,
+      },
+      log,
+    );
+  }
+  return { norm: estimate, pending: !row || row.status === "PENDING" || stuck || retry };
+}
+
+/* ------------------------------------ Routes ------------------------------------ */
+
+/**
+ * Weekly check-in (odometer + fuel put in) and the consumption it gives:
+ * average L/100 km, cost per 100 km, and whether it is normal for the car.
+ */
+export async function fuelRoutes(app: FastifyInstance) {
+  app.addHook("onRequest", app.authenticate);
+
+  async function summary(v: VehicleRow, log: FastifyBaseLogger) {
+    const fuel = fuelOf(v);
+    const rows = await prisma.fuelEntry.findMany({ where: { vehicleId: v.id }, orderBy: [{ odometerKm: "desc" }, { createdAt: "desc" }], take: 60 });
+    const consumption = computeConsumption(rows.map((r) => ({ date: r.createdAt, odometerKm: r.odometerKm, liters: r.liters })));
+    const { norm, pending } = await normFor(v, fuel, log);
+    const lastPrice = rows.find((r) => r.priceTnd !== null)?.priceTnd ?? null;
+    const price = lastPrice ?? (fuel ? (PUMP_PRICE_TND[fuel] ?? null) : null);
+    const last = rows[0] ?? null;
+    return {
+      vehicleId: v.id,
+      fuel,
+      electric: fuel === "Électrique",
+      /** Price per liter to suggest: the last one typed, else the pump price. */
+      priceTnd: price,
+      pumpPriceTnd: fuel ? (PUMP_PRICE_TND[fuel] ?? null) : null,
+      mileageKm: v.mileageKm,
+      lastCheckinAt: last?.createdAt.toISOString() ?? null,
+      due: !last || Date.now() - last.createdAt.getTime() > DUE_AFTER_MS,
+      consumption: { ...consumption, periods: consumption.periods.slice(-8) },
+      costPer100Tnd: consumption.avgL100 !== null && price !== null ? round2((consumption.avgL100 * price)) : null,
+      norm,
+      normPending: pending,
+      verdict: consumption.avgL100 !== null && norm ? judge(consumption.avgL100, norm) : null,
+      entries: rows.slice(0, 20).map((r) => ({
+        id: r.id,
+        date: r.createdAt.toISOString(),
+        odometerKm: r.odometerKm,
+        liters: r.liters,
+        amountTnd: r.amountTnd,
+        priceTnd: r.priceTnd,
+      })),
+    };
+  }
+
+  async function ownVehicle(id: string, userId: string) {
+    return prisma.vehicle.findFirst({ where: { id, userId }, include: { spec: true } });
+  }
+
+  /** The weekly check-in of every car: which ones are due (garage reminder card). */
+  app.get("/checkins", async (req) => {
+    const vehicles = await prisma.vehicle.findMany({
+      where: { userId: req.user.sub },
+      include: { spec: true, fuelEntries: { orderBy: { createdAt: "desc" }, take: 1, select: { createdAt: true } } },
+      orderBy: { createdAt: "asc" },
+    });
+    return {
+      items: vehicles.map((v) => {
+        const last = v.fuelEntries[0]?.createdAt ?? null;
+        return {
+          vehicleId: v.id,
+          fuel: fuelOf(v),
+          mileageKm: v.mileageKm,
+          lastCheckinAt: last?.toISOString() ?? null,
+          due: !last || Date.now() - last.getTime() > DUE_AFTER_MS,
+        };
+      }),
+    };
+  });
+
+  app.get("/vehicles/:id/fuel-log", async (req, reply) => {
+    const { id } = IdParams.parse(req.params);
+    const v = await ownVehicle(id, req.user.sub);
+    if (!v) return reply.code(404).send({ error: "Véhicule introuvable." });
+    return summary(v, req.log);
+  });
+
+  app.post("/vehicles/:id/fuel-log", async (req, reply) => {
+    const { id } = IdParams.parse(req.params);
+    const parsed = CheckinBody.safeParse(req.body);
+    if (!parsed.success) return reply.code(400).send({ error: "Valeurs invalides." });
+    const body = parsed.data;
+    const v = await ownVehicle(id, req.user.sub);
+    if (!v) return reply.code(404).send({ error: "Véhicule introuvable." });
+    const fuel = fuelOf(v);
+
+    const last = await prisma.fuelEntry.findFirst({ where: { vehicleId: id }, orderBy: [{ odometerKm: "desc" }, { createdAt: "desc" }] });
+    const floor = Math.max(last?.odometerKm ?? 0, v.mileageKm ?? 0);
+    if (body.odometerKm < floor) {
+      return reply.code(400).send({ error: `Le kilométrage ne peut pas baisser : le dernier relevé est ${floor.toLocaleString("fr-FR")} km.`, code: "KM_LOWER", lastKm: floor });
+    }
+    if (last) {
+      const days = Math.max(1, (Date.now() - last.createdAt.getTime()) / 86_400_000);
+      if (body.odometerKm - last.odometerKm > Math.max(3000, days * 1500)) {
+        return reply.code(400).send({ error: "Ce kilométrage paraît trop élevé depuis le dernier relevé. Vérifiez le compteur.", code: "KM_JUMP" });
+      }
+    }
+
+    let liters = body.liters ?? 0;
+    let priceTnd: number | null = null;
+    if (body.amountTnd !== undefined && body.amountTnd > 0) {
+      priceTnd = body.priceTnd ?? (fuel ? (PUMP_PRICE_TND[fuel] ?? null) : null);
+      if (priceTnd === null) return reply.code(400).send({ error: "Indiquez le prix du litre.", code: "NEED_PRICE" });
+      liters = body.amountTnd / priceTnd;
+    } else if (body.priceTnd !== undefined) {
+      priceTnd = body.priceTnd;
+    }
+
+    await prisma.fuelEntry.create({
+      data: {
+        vehicleId: id,
+        odometerKm: body.odometerKm,
+        liters: round2(liters),
+        amountTnd: body.amountTnd !== undefined && body.amountTnd > 0 ? body.amountTnd : null,
+        priceTnd,
+        fuel: fuel ?? "Inconnu",
+      },
+    });
+    if (v.mileageKm === null || body.odometerKm > v.mileageKm) {
+      await prisma.vehicle.update({ where: { id }, data: { mileageKm: body.odometerKm, mileageUpdatedAt: new Date() } });
+      await logEvent(id, "mileage_updated", { fromKm: v.mileageKm, toKm: body.odometerKm });
+    }
+    const fresh = await ownVehicle(id, req.user.sub);
+    return reply.code(201).send(await summary(fresh!, req.log));
+  });
+
+  /** Removes a mistaken check-in (the car's mileage is kept). */
+  app.delete("/vehicles/:id/fuel-log/:entryId", async (req, reply) => {
+    const { id, entryId } = EntryParams.parse(req.params);
+    const v = await ownVehicle(id, req.user.sub);
+    if (!v) return reply.code(404).send({ error: "Véhicule introuvable." });
+    const { count } = await prisma.fuelEntry.deleteMany({ where: { id: entryId, vehicleId: id } });
+    if (count === 0) return reply.code(404).send({ error: "Relevé introuvable." });
+    return summary(v, req.log);
+  });
+}

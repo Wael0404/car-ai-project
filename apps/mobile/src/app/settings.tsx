@@ -1,11 +1,13 @@
 import { Ionicons } from "@expo/vector-icons";
+import { useState } from "react";
 import { Alert, Pressable, View } from "react-native";
 import { RequireAuth } from "@/components/RequireAuth";
 import { RobotGuide } from "@/components/Robot";
-import { Button, Card, Screen, SectionTitle, Txt, type IconName, IconTile } from "@/components/ui";
+import { Button, Card, Screen, SectionTitle, Txt, type IconName, IconTile, Segmented } from "@/components/ui";
 import { useLanguage } from "@/components/LanguageProvider";
 import { t as tr, type Lang, type TKey } from "@/i18n";
 import { useAuth } from "@/lib/auth";
+import { disableReminder, enableReminder, reminderWhen, useReminder } from "@/lib/reminders";
 import { space, useTheme, useThemePreference, type ThemePreference } from "@/lib/theme";
 
 // Text keys, translated while rendering.
@@ -14,6 +16,91 @@ const OPTIONS: Array<{ value: ThemePreference; label: TKey; hint: TKey; icon: Ic
   { value: "dark", label: "screens.settings.theme.dark", hint: "screens.settings.theme.darkHint", icon: "moon-outline" },
   { value: "system", label: "screens.settings.theme.system", hint: "screens.settings.theme.systemHint", icon: "phone-portrait-outline" },
 ];
+
+/** "Point de la semaine" reminder: on or off, which day, morning or evening. */
+function ReminderChoice() {
+  const t = useTheme();
+  const r = useReminder();
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const apply = (change?: { weekday?: number; hour?: number }) => {
+    setBusy(true);
+    setNote(null);
+    void enableReminder(change)
+      .then((res) => {
+        if (res === "denied") setNote(tr("fuel.reminder.denied"));
+        else if (res === "unavailable") setNote(tr("fuel.reminder.unavailable"));
+      })
+      .finally(() => setBusy(false));
+  };
+  return (
+    <>
+      <SectionTitle>{tr("fuel.reminder.settings")}</SectionTitle>
+      <Card style={{ gap: space.md }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
+          <IconTile icon={r.enabled ? "notifications" : "notifications-off-outline"} tone={r.enabled ? "gold" : "neutral"} size={42} />
+          <View style={{ flex: 1 }}>
+            <Txt variant="bodyStrong">{tr("fuel.reminder.settings")}</Txt>
+            <Txt variant="caption" tone="muted">
+              {r.enabled ? tr("fuel.reminder.settingsOn", { when: reminderWhen(r) }) : tr("fuel.reminder.settingsOff")}
+            </Txt>
+          </View>
+        </View>
+        {r.enabled ? (
+          <>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.xs }}>
+              {[2, 3, 4, 5, 6, 7, 1].map((d) => {
+                const active = r.weekday === d;
+                return (
+                  <Pressable
+                    key={d}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: active }}
+                    accessibilityLabel={tr(`fuel.day.${d}` as TKey)}
+                    disabled={busy}
+                    onPress={() => !active && apply({ weekday: d })}
+                    style={{
+                      minWidth: 44,
+                      minHeight: 40,
+                      paddingHorizontal: space.sm,
+                      borderRadius: 12,
+                      borderWidth: 2,
+                      borderBottomWidth: 3,
+                      alignItems: "center",
+                      justifyContent: "center",
+                      backgroundColor: active ? t.primary : t.card,
+                      borderColor: active ? t.primaryEdge : t.border,
+                    }}
+                  >
+                    <Txt style={{ color: active ? t.primaryText : t.text, fontSize: 13 }} variant="bodyStrong">
+                      {tr(`fuel.dayShort.${d}` as TKey)}
+                    </Txt>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <Segmented<string>
+              value={String(r.hour)}
+              onChange={(h) => apply({ hour: Number(h) })}
+              options={[
+                { value: "10", label: tr("fuel.reminder.morning"), icon: "sunny-outline" },
+                { value: "19", label: tr("fuel.reminder.evening"), icon: "moon-outline" },
+              ]}
+            />
+            <Button label={tr("fuel.reminder.disable")} variant="ghost" size="md" icon="notifications-off-outline" onPress={() => void disableReminder()} />
+          </>
+        ) : (
+          <Button label={tr("fuel.reminder.enable")} variant="secondary" size="md" icon="notifications" loading={busy} onPress={() => apply()} />
+        )}
+        {note ? (
+          <Txt variant="caption" tone="warning">
+            {note}
+          </Txt>
+        ) : null}
+      </Card>
+    </>
+  );
+}
 
 /** Français / العربية: texts, fonts and direction switch at once. */
 function LanguageChoice() {
@@ -117,6 +204,8 @@ function SettingsScreen() {
           );
         })}
       </Card>
+
+      <ReminderChoice />
 
       <SectionTitle>{tr("screens.settings.account")}</SectionTitle>
       <Button label={tr("screens.settings.signOut")} icon="log-out-outline" variant="danger" onPress={confirmSignOut} />

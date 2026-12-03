@@ -6,6 +6,7 @@ import { HistorySection } from "@/components/HistorySection";
 import { OilLogCard } from "@/components/OilLogCard";
 import { MaintenanceSection } from "@/components/MaintenanceSection";
 import { cleanHints, OwnerHintsFields, prefillHints } from "@/components/OwnerHintsFields";
+import { FuelSection } from "@/components/Fuel";
 import { RequireAuth } from "@/components/RequireAuth";
 import { RobotGuide } from "@/components/Robot";
 import { useRobi } from "@/components/RobiToast";
@@ -43,7 +44,7 @@ function CarPlaceholder({ color, height = 280 }: ComponentProps<typeof Car3DComp
   );
 }
 
-type Tab = "entretien" | "carnet" | "historique" | "fiche" | "reglages";
+type Tab = "entretien" | "conso" | "carnet" | "historique" | "fiche" | "reglages";
 const CONFIDENCE: Record<"high" | "medium" | "low", TKey> = {
   high: "vehicle.specs.confidence.high",
   medium: "vehicle.specs.confidence.medium",
@@ -437,6 +438,7 @@ function Dashboard({ id }: { id: string }) {
         onChange={setTab}
         options={[
           { value: "entretien", label: tr("vehicle.tabs.entretien"), icon: "construct-outline" },
+          { value: "conso", label: tr("fuel.tab"), icon: "speedometer-outline" },
           { value: "carnet", label: tr("vehicle.tabs.carnet"), icon: "water-outline" },
           { value: "historique", label: tr("vehicle.tabs.historique"), icon: "time-outline" },
           { value: "fiche", label: tr("vehicle.tabs.fiche"), icon: "document-text-outline" },
@@ -468,6 +470,7 @@ function Dashboard({ id }: { id: string }) {
           <OilLogCard vehicleId={v.id} mileageKm={v.mileageKm} />
         </View>
       )}
+      {tab === "conso" && <FuelSection vehicleId={v.id} />}
       {tab === "historique" && <HistorySection vehicleId={v.id} mileageKm={v.mileageKm} />}
       {tab === "fiche" &&
         (v.status === "READY" && p ? (

@@ -261,6 +261,48 @@ export interface Report {
 export type ListingStatus = "DRAFT" | "PUBLISHED" | "SOLD";
 /** One AI step of a listing (price estimate, ad). */
 export type AgentStep = "NONE" | "PENDING" | "READY" | "FAILED";
+/* ------------------------- Weekly check-in, consumption ------------------------- */
+
+export type ConsumptionVerdict = "economical" | "normal" | "slightly_high" | "high" | "check_entries";
+
+/** A car's check-ins (odometer + fuel put in) and the consumption they give. */
+export interface FuelLog {
+  vehicleId: string;
+  fuel: string | null;
+  electric: boolean;
+  /** Price per liter to suggest (last one typed, else the pump price), TND. */
+  priceTnd: number | null;
+  pumpPriceTnd: number | null;
+  mileageKm: number | null;
+  lastCheckinAt: string | null;
+  /** No check-in for 6 days or more. */
+  due: boolean;
+  consumption: {
+    /** Average L/100 km over the last check-ins (null until there is enough data). */
+    avgL100: number | null;
+    km: number;
+    liters: number;
+    days: number;
+    periods: { from: string; to: string; km: number; liters: number; l100: number | null }[];
+    missing: "no_entries" | "need_second" | "too_few_km" | "no_fuel" | null;
+  };
+  costPer100Tnd: number | null;
+  /** Normal range for this car (AI, else an estimate). */
+  norm: { lowL100: number; highL100: number; officialL100: number | null; source: "ai" | "estimate" } | null;
+  normPending: boolean;
+  verdict: ConsumptionVerdict | null;
+  entries: { id: string; date: string; odometerKm: number; liters: number; amountTnd: number | null; priceTnd: number | null }[];
+}
+
+/** For the garage reminder: which cars need this week's check-in. */
+export interface CheckinStatus {
+  vehicleId: string;
+  fuel: string | null;
+  mileageKm: number | null;
+  lastCheckinAt: string | null;
+  due: boolean;
+}
+
 export type CarCondition = "excellent" | "good" | "fair" | "needs_work";
 export type PhotoSlot = "front" | "back" | "side" | "interior" | "dashboard" | "engine" | "other";
 export type Gearbox = "manual" | "automatic";

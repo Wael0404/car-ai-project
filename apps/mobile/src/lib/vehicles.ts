@@ -149,7 +149,7 @@ export function useGarages(coords: { lat: number; lon: number } | null) {
 }
 
 /** Everything derived from a car's history must refresh after a change. */
-function invalidateCar(qc: ReturnType<typeof useQueryClient>, id: string) {
+export function invalidateCar(qc: ReturnType<typeof useQueryClient>, id: string) {
   return Promise.all([
     qc.invalidateQueries({ queryKey: ["maintenance", id] }),
     qc.invalidateQueries({ queryKey: ["history", id] }),
