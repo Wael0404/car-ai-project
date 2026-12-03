@@ -1,0 +1,6 @@
+# HTTPS for the API. API_DOMAIN comes from .env (e.g. api.example.com),
+# and must point to this server's public IP before the first start.
+{$API_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy api:3000
+}

@@ -1,0 +1,97 @@
+# Production: everything on one server (Oracle Cloud Always Free or any VPS).
+# From this folder, with .env filled in (see .env.example):
+#   docker compose up -d --build
+# Guide: README.md
+name: carai
+
+x-api: &api
+  build:
+    context: ../apps/api
+  image: carai-api
+  restart: unless-stopped
+  env_file: .env
+  environment:
+    DATABASE_URL: postgresql://carai:${POSTGRES_PASSWORD}@postgres:5432/carai?schema=public
+    REDIS_URL: redis://redis:6379
+    PORT: "3000"
+    MODELS_SERVE_LOCAL: "true"
+    MODELS_CDN_URL: https://${API_DOMAIN}/models
+  volumes:
+    - models:/app/models
+  depends_on:
+    migrate:
+      condition: service_completed_successfully
+    redis:
+      condition: service_healthy
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: carai
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: carai
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U carai"]
+      interval: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    # Jobs must never be dropped to free memory.
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 20
+
+  # Applies the database migrations at each start, then exits.
+  migrate:
+    build:
+      context: ../apps/api
+      target: migrate
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://carai:${POSTGRES_PASSWORD}@postgres:5432/carai?schema=public
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    <<: *api
+
+  # Robi's research jobs (VIN, prices, sale estimates, ads).
+  worker:
+    <<: *api
+    command: ["node", "dist/worker.js"]
+
+  # HTTPS in front of the API: Caddy gets and renews the certificate itself.
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      API_DOMAIN: ${API_DOMAIN:?Set API_DOMAIN in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - api
+
+volumes:
+  pgdata:
+  redisdata:
+  models:
+  caddy_data:
+  caddy_config:

@@ -1,4 +1,4 @@
-# Local development services. Production uses managed PostgreSQL and Redis.
+# Local development services. Production: deploy/docker-compose.yml.
 services:
   postgres:
     image: postgres:17-alpine

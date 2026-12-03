@@ -1,0 +1,10 @@
+# Only the sources go into the image: never the secrets or local data.
+node_modules
+dist
+.env
+.env.*
+!.env.example
+backups
+models
+src/generated
+*.log
