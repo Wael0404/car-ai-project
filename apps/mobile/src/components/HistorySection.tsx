@@ -323,7 +323,11 @@ function describe(e: VehicleEvent): { icon: IconName; title: string; detail?: st
   const s = (v: unknown) => (typeof v === "string" && v ? v : null);
   switch (e.type) {
     case "vehicle_added":
-      return { icon: "add-circle-outline", title: tr("history.log.vehicleAdded"), detail: s(d.vin) ? tr("history.log.vin", { vin: s(d.vin) }) : undefined };
+      return {
+        icon: "add-circle-outline",
+        title: tr("history.log.vehicleAdded"),
+        detail: s(d.vin) ? tr("history.log.vin", { vin: s(d.vin) }) : d.manual === true ? tr("history.log.noCard") : undefined,
+      };
     case "analysis_ready":
       return { icon: "sparkles-outline", title: tr("history.log.analysisReady"), detail: [s(d.make), s(d.model)].filter(Boolean).join(" ") || undefined };
     case "mileage_updated": {

@@ -36,6 +36,9 @@ import { createQueueConnection } from "./lib/redis.js";
 
 const log = pino({ name: "vin-worker" });
 
+/** The year picked by the owner (car added without its carte grise) wins over the research. */
+const withDeclaredYear = (p: VehicleProfile, year: number | null | undefined): VehicleProfile => (year ? { ...p, modelYear: year } : p);
+
 const worker = new Worker<VinJobData>(
   VIN_QUEUE,
   async (job) => {
@@ -46,7 +49,7 @@ const worker = new Worker<VinJobData>(
     // Free: same make + type constructeur + year already researched for another owner.
     const reused = await findReusableProfile(vin, hints);
     if (reused) {
-      const p = withDeclaredFuel(reused as unknown as VehicleProfile, hints?.fuel);
+      const p = withDeclaredYear(withDeclaredFuel(reused as unknown as VehicleProfile, hints?.fuel), hints?.year);
       await prisma.vehicleSpec.update({
         where: { vin },
         data: { status: "READY", make: p.make, model: p.model, modelYear: p.modelYear, bodyType: p.bodyType, data: p as object, error: null },
@@ -62,7 +65,7 @@ const worker = new Worker<VinJobData>(
     log.info({ vin, attempt: job.attemptsMade + 1 }, "Researching VIN");
 
     try {
-      const profile = withDeclaredFuel(await researchVehicle(vin, hints), hints?.fuel);
+      const profile = withDeclaredYear(withDeclaredFuel(await researchVehicle(vin, hints), hints?.fuel), hints?.year);
       await prisma.vehicleSpec.update({
         where: { vin },
         data: {

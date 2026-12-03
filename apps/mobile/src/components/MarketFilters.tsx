@@ -3,13 +3,12 @@ import * as Haptics from "expo-haptics";
 import { useState, type ReactNode } from "react";
 import { Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Gradient } from "@/components/game";
 import { cityLabel } from "@/components/Sell";
-import { Button, Segmented, Txt, type IconName } from "@/components/ui";
+import { Button, Chip, Segmented, Txt, type IconName } from "@/components/ui";
 import { t as tr, tp, type TKey } from "@/i18n";
 import { km, tnd } from "@/lib/format";
 import { useMarketCount, useMarketFacets } from "@/lib/listings";
-import { edge, gameFont, radius, space, useTheme } from "@/lib/theme";
+import { gameFont, radius, space, useTheme } from "@/lib/theme";
 import type { Gearbox, MarketFilters, MarketSort } from "@/lib/types";
 
 /**
@@ -55,43 +54,6 @@ export function activeFilters(f: MarketFilters): { key: keyof MarketFilters; lab
 }
 
 const tap = () => void Haptics.selectionAsync().catch(() => {});
-
-/** A choice in the filters: raised when off, shiny and pressed in when on. */
-export function Chip({ label, active, onPress, icon, count }: { label: string; active: boolean; onPress: () => void; icon?: IconName; count?: number }) {
-  const t = useTheme();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ selected: active }}
-      onPress={() => {
-        tap();
-        onPress();
-      }}
-      style={({ pressed }) => ({
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 6,
-        minHeight: 40,
-        paddingHorizontal: space.md,
-        borderRadius: radius.pill,
-        borderWidth: 2,
-        borderBottomWidth: pressed ? 2 : edge.small,
-        marginTop: pressed ? edge.small - 2 : 0,
-        backgroundColor: active ? t.primary : t.card,
-        borderColor: active ? t.primaryEdge : t.border,
-        borderBottomColor: active ? t.primaryEdge : t.edge,
-        overflow: "hidden",
-      })}
-    >
-      {active ? <Gradient from={t.primaryTop} to={t.primaryBottom} /> : null}
-      {icon ? <Ionicons name={icon} size={16} color={active ? t.primaryText : t.muted} /> : null}
-      <Text style={{ color: active ? t.primaryText : t.text, fontFamily: gameFont.bold, fontSize: 14, lineHeight: 20 }}>{label}</Text>
-      {count !== undefined ? (
-        <Text style={{ color: active ? t.primaryText : t.muted, fontFamily: gameFont.semibold, fontSize: 12, lineHeight: 18, opacity: 0.85 }}>{count}</Text>
-      ) : null}
-    </Pressable>
-  );
-}
 
 function Section({ title, icon, children }: { title: string; icon: IconName; children: ReactNode }) {
   const t = useTheme();

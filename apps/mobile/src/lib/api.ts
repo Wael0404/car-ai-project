@@ -191,7 +191,8 @@ export const api = {
 
   listVehicles: () => request<Vehicle[]>("/vehicles"),
   getVehicle: (id: string) => request<Vehicle>(`/vehicles/${id}`),
-  addVehicle: (input: { vin: string; nickname?: string; color?: string } & OwnerHints) =>
+  /** With the VIN, or `manual: true` with the make, model, year and fuel picked in lists. */
+  addVehicle: (input: { vin?: string; manual?: boolean; nickname?: string; color?: string } & OwnerHints) =>
     request<Vehicle>("/vehicles", { method: "POST", body: JSON.stringify(input) }),
   getMaintenance: (id: string) => request<Maintenance>(`/vehicles/${id}/maintenance`),
   /** Locked until a "Voir les prix" click; then readable with that click's id. */

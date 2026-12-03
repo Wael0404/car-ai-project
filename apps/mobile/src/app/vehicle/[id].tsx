@@ -197,7 +197,7 @@ function Specs({ v }: { v: Vehicle }) {
         <Row label={tr("vehicle.specs.bodyType")} value={p.bodyType} />
         <Row label={tr("vehicle.specs.doors")} value={p.doors} />
         <Row label={tr("vehicle.specs.seats")} value={p.seats} />
-        <Row label={tr("vehicle.specs.vin")} value={v.vin} />
+        {v.manual ? <Row label={tr("vehicle.specs.addedHow")} value={tr("vehicle.specs.noCard")} /> : <Row label={tr("vehicle.specs.vin")} value={v.vin} />}
       </Card>
       <SectionTitle>{tr("vehicle.specs.mechanics")}</SectionTitle>
       <Card style={{ gap: 0 }}>

@@ -407,6 +407,43 @@ export function Pill({ label, tone = "neutral", icon }: { label: string; tone?: 
   );
 }
 
+/** A choice among several (filters, fuel...): raised when off, shiny and pressed in when on. */
+export function Chip({ label, active, onPress, icon, count }: { label: string; active: boolean; onPress: () => void; icon?: IconName; count?: number }) {
+  const t = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected: active }}
+      onPress={() => {
+        void Haptics.selectionAsync().catch(() => {});
+        onPress();
+      }}
+      style={({ pressed }) => ({
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 6,
+        minHeight: 40,
+        paddingHorizontal: space.md,
+        borderRadius: radius.pill,
+        borderWidth: 2,
+        borderBottomWidth: pressed ? 2 : edge.small,
+        marginTop: pressed ? edge.small - 2 : 0,
+        backgroundColor: active ? t.primary : t.card,
+        borderColor: active ? t.primaryEdge : t.border,
+        borderBottomColor: active ? t.primaryEdge : t.edge,
+        overflow: "hidden",
+      })}
+    >
+      {active ? <Gradient from={t.primaryTop} to={t.primaryBottom} /> : null}
+      {icon ? <Ionicons name={icon} size={16} color={active ? t.primaryText : t.muted} /> : null}
+      <Text style={{ color: active ? t.primaryText : t.text, fontFamily: gameFont.bold, fontSize: 14, lineHeight: 20 }}>{label}</Text>
+      {count !== undefined ? (
+        <Text style={{ color: active ? t.primaryText : t.muted, fontFamily: gameFont.semibold, fontSize: 12, lineHeight: 18, opacity: 0.85 }}>{count}</Text>
+      ) : null}
+    </Pressable>
+  );
+}
+
 export function Row({ label, value }: { label: string; value: string | number | null | undefined }) {
   const t = useTheme();
   if (value === null || value === undefined || value === "") return null;

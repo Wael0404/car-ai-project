@@ -17,7 +17,7 @@ import { ensureMaintenancePlan, maintenanceKey } from "../maintenanceJobs.js";
 import { getOrQueuePrices, type StoredOffer } from "../priceJobs.js";
 import { deleteListingPhotos } from "../saleJobs.js";
 import type { VehicleProfile } from "../agent/schema.js";
-import { validateVin } from "../lib/vin.js";
+import { isManualKey, newManualKey, validateVin } from "../lib/vin.js";
 import type { Prisma } from "../generated/prisma/client.js";
 
 const MAX_VEHICLES_PER_USER = 10;
@@ -38,10 +38,21 @@ const OwnerHintsBody = z.object({
   firstRegistration: optionalText(10),
   /** Box P.3 of the card (ES, GO, Essence, Diesel...). */
   fuel: optionalText(20),
+  /** Added without the carte grise: the year, engine and gearbox picked in the app. */
+  year: z
+    .number()
+    .int()
+    .min(1950)
+    .max(new Date().getFullYear() + 1)
+    .optional(),
+  engine: optionalText(60),
+  gearbox: z.enum(["manual", "automatic"]).optional(),
 });
 
 const AddVehicleBody = OwnerHintsBody.extend({
-  vin: z.string().min(11).max(25),
+  /** Absent when the car is added without its carte grise ("manual"). */
+  vin: z.string().min(11).max(25).optional(),
+  manual: z.boolean().optional(),
   nickname: z.string().trim().min(1).max(60).optional(),
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
 });
@@ -126,12 +137,20 @@ async function loadCatalog(vehicles: VehicleWithSpec[]): Promise<Map<string, Cat
   return new Map(rows.map((r) => [r.key, r]));
 }
 
+/** When the car was first registered: the carte grise, else the middle of the year picked by the owner. */
+function registeredSince(v: { firstRegistration: string | null; declaredYear: number | null }): Date | null {
+  return parseRegistrationDate(v.firstRegistration) ?? (v.declaredYear ? new Date(v.declaredYear, 6, 1) : null);
+}
+
 function toDto(v: VehicleWithSpec, catalog: Map<string, CatalogRow>) {
   const key = catalogKey(v);
   const spec = v.spec;
+  const manual = isManualKey(v.vin);
   return {
     id: v.id,
-    vin: v.vin,
+    /** Null for a car added without its carte grise. */
+    vin: manual ? null : v.vin,
+    manual,
     nickname: v.nickname,
     color: v.color,
     mileageKm: v.mileageKm,
@@ -141,6 +160,9 @@ function toDto(v: VehicleWithSpec, catalog: Map<string, CatalogRow>) {
       variant: v.declaredVariant,
       firstRegistration: v.firstRegistration,
       fuel: v.declaredFuel,
+      year: v.declaredYear,
+      engine: v.declaredEngine,
+      gearbox: v.declaredGearbox,
     },
     /** Essence / Diesel...: the owner's card first, then the research. Null = to ask. */
     fuel: vehicleFuel(v.declaredFuel, (spec?.status === "READY" ? (spec.data as { engine?: { fuelType?: string | null } } | null) : null)?.engine?.fuelType),
@@ -186,9 +208,18 @@ export async function vehicleRoutes(app: FastifyInstance) {
   /** Adds a car. The AI research runs in the background; poll GET /vehicles/:id. */
   app.post("/vehicles", async (req, reply) => {
     const body = AddVehicleBody.parse(req.body);
-    const check = validateVin(body.vin);
-    if (!check.valid) return reply.code(400).send({ error: check.reason });
-    const { vin } = check;
+    let vin: string;
+    if (body.manual) {
+      // No carte grise: the owner picked the car in lists; it gets a key in place of the VIN.
+      if (!body.make || !body.model || !body.year || !body.fuel) {
+        return reply.code(400).send({ error: "Choisissez la marque, le modèle, l'année et le carburant." });
+      }
+      vin = newManualKey();
+    } else {
+      const check = validateVin(body.vin ?? "");
+      if (!check.valid) return reply.code(400).send({ error: check.reason });
+      vin = check.vin;
+    }
     const userId = req.user.sub;
     // Codes normalised so identical registrations match (see lib/specReuse.ts).
     const hints = {
@@ -197,6 +228,9 @@ export async function vehicleRoutes(app: FastifyInstance) {
       variant: normalizeCode(body.variant),
       firstRegistration: body.firstRegistration,
       fuel: normalizeFuel(body.fuel) ?? undefined,
+      year: body.year,
+      engine: body.engine,
+      gearbox: body.gearbox,
     };
 
     const count = await prisma.vehicle.count({ where: { userId } });
@@ -238,10 +272,17 @@ export async function vehicleRoutes(app: FastifyInstance) {
           declaredVariant: hints.variant ?? null,
           firstRegistration: hints.firstRegistration ?? null,
           declaredFuel: hints.fuel ?? null,
+          declaredYear: hints.year ?? null,
+          declaredEngine: hints.engine ?? null,
+          declaredGearbox: hints.gearbox ?? null,
         },
         include: { spec: true },
       });
-      await logEvent(vehicle.id, "vehicle_added", { vin, nickname: vehicle.nickname, color: vehicle.color });
+      await logEvent(
+        vehicle.id,
+        "vehicle_added",
+        body.manual ? { manual: true, nickname: vehicle.nickname, color: vehicle.color } : { vin, nickname: vehicle.nickname, color: vehicle.color },
+      );
       return reply.code(201).send(toDto(vehicle, await loadCatalog([vehicle])));
     } catch (err) {
       if ((err as { code?: string }).code === "P2002") {
@@ -294,6 +335,9 @@ export async function vehicleRoutes(app: FastifyInstance) {
       const vehicle = await prisma.vehicle.findFirst({ where: { id, userId: req.user.sub }, include: { spec: true } });
       if (!vehicle) return reply.code(404).send({ error: "Véhicule introuvable." });
       if (vehicle.spec.status === "PENDING") return reply.code(409).send({ error: "Recherche déjà en cours." });
+      hints.year ??= vehicle.declaredYear ?? undefined;
+      hints.engine ??= vehicle.declaredEngine ?? undefined;
+      hints.gearbox ??= (vehicle.declaredGearbox as "manual" | "automatic" | null) ?? undefined;
       try {
         // Unique per run; ends with the VIN so a failed run is refunded like the others.
         await spendCredits(req.user.sub, config.CREDIT_COST_VEHICLE, "vehicle_analysis", `${req.user.sub}|research-${randomUUID()}|${vehicle.vin}`);
@@ -310,6 +354,9 @@ export async function vehicleRoutes(app: FastifyInstance) {
           declaredVariant: hints.variant ?? null,
           firstRegistration: hints.firstRegistration ?? null,
           declaredFuel: hints.fuel ?? null,
+          declaredYear: hints.year ?? null,
+          declaredEngine: hints.engine ?? null,
+          declaredGearbox: hints.gearbox ?? null,
         },
       });
       await prisma.vehicleSpec.update({ where: { vin: vehicle.vin }, data: { status: "PENDING", error: null } });
@@ -379,7 +426,7 @@ export async function vehicleRoutes(app: FastifyInstance) {
             fuelItems(plan.items as unknown as PlanItem[], vehicle),
             vehicle.mileageKm,
             vehicle.maintenanceRecords,
-            parseRegistrationDate(vehicle.firstRegistration),
+            registeredSince(vehicle),
           );
     return {
       status: "READY",
@@ -420,7 +467,7 @@ export async function vehicleRoutes(app: FastifyInstance) {
       plan.items as unknown as PlanItem[],
       vehicle.maintenanceRecords,
       vehicle.mileageKm,
-      parseRegistrationDate(vehicle.firstRegistration),
+      registeredSince(vehicle),
     );
     return { status: "READY", ...log };
   });

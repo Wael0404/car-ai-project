@@ -20,6 +20,10 @@ export interface OwnerHints {
   firstRegistration?: string | null;
   /** Box P.3 "Énergie" of the card: Essence, Diesel... */
   fuel?: string | null;
+  /** Added without the carte grise: the year, engine and gearbox the owner picked. */
+  year?: number | null;
+  engine?: string | null;
+  gearbox?: string | null;
 }
 
 export interface VinJobData {

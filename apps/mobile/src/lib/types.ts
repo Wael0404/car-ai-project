@@ -84,11 +84,18 @@ export interface OwnerHints {
   variant?: string | null; // Type constructeur
   firstRegistration?: string | null; // Date de 1re mise en circulation
   fuel?: string | null; // Énergie (P.3) : Essence, Diesel...
+  /** Added without the carte grise: picked in the app. */
+  year?: number | null;
+  engine?: string | null;
+  gearbox?: Gearbox | null;
 }
 
 export interface Vehicle {
   id: string;
-  vin: string;
+  /** Null for a car added without its carte grise. */
+  vin: string | null;
+  /** Added without the carte grise (make, model, year picked in lists). */
+  manual?: boolean;
   nickname: string | null;
   color: string;
   mileageKm: number | null;

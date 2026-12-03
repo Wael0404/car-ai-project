@@ -7,7 +7,22 @@
  * so it is enforced only there.
  */
 
+import { randomBytes } from "node:crypto";
+
 const VIN_PATTERN = /^[A-HJ-NPR-Z0-9]{17}$/;
+
+/**
+ * A car added without its carte grise has no VIN: it gets a key in its place,
+ * "Q" + 16 characters. A real VIN never contains the letter Q, so a key and a
+ * VIN can never be the same.
+ */
+export function newManualKey(): string {
+  const alphabet = "ABCDEFGHJKLMNPRSTUVWXYZ0123456789";
+  return "Q" + [...randomBytes(16)].map((b) => alphabet[b % alphabet.length]).join("");
+}
+
+/** True for the key of a car added without its carte grise. */
+export const isManualKey = (vin: string) => vin.length === 17 && vin.startsWith("Q");
 
 const TRANSLITERATION: Record<string, number> = {
   A: 1, B: 2, C: 3, D: 4, E: 5, F: 6, G: 7, H: 8,

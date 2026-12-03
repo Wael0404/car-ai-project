@@ -53,6 +53,11 @@ model Vehicle {
   /// Carte grise box P.3 ("Énergie"): Essence, Diesel, Hybride, Électrique, GPL
   declaredFuel       String?             @db.VarChar(20)
   firstRegistration  String?             @db.VarChar(10)
+  /// Cars added without the carte grise: the year, engine and gearbox the owner picked.
+  declaredYear       Int?
+  declaredEngine     String?             @db.VarChar(60)
+  /// manual | automatic
+  declaredGearbox    String?             @db.VarChar(12)
   /// Odometer reading entered by the owner (km), for the maintenance plan.
   mileageKm          Int?
   mileageUpdatedAt   DateTime?

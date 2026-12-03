@@ -4,11 +4,12 @@ import { useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ColorPicker } from "@/components/ColorPicker";
+import { EMPTY_MANUAL_CAR, ManualCarFields, manualReady, manualYear, type ManualCar } from "@/components/ManualCarFields";
 import { cleanHints, OwnerHintsFields } from "@/components/OwnerHintsFields";
 import { RequireAuth } from "@/components/RequireAuth";
 import { RobotGuide } from "@/components/Robot";
 import { NoCreditsCard, tokens, useRobiMood } from "@/components/Tokens";
-import { Button, Field, Txt } from "@/components/ui";
+import { Button, Field, Segmented, Txt } from "@/components/ui";
 import { t as tr, dirIcon, type TKey } from "@/i18n";
 import { ApiError, isNoCredits } from "@/lib/api";
 import { useCredits } from "@/lib/credits";
@@ -19,15 +20,21 @@ import { useRobi } from "@/components/RobiToast";
 import { normalizeVin, vinError } from "@/lib/vin";
 import { GameBackground } from "@/components/game";
 
-const STEPS: TKey[] = ["screens.addVehicle.steps.vin", "screens.addVehicle.steps.card", "screens.addVehicle.steps.color"];
+type Mode = "vin" | "manual";
+/** With the carte grise: VIN, card details, color. Without: the car picked in lists, color. */
+const STEPS: Record<Mode, TKey[]> = {
+  vin: ["screens.addVehicle.steps.vin", "screens.addVehicle.steps.card", "screens.addVehicle.steps.color"],
+  manual: ["screens.addVehicle.steps.car", "screens.addVehicle.steps.color"],
+};
 
-function Progress({ step }: { step: number }) {
+function Progress({ step, mode }: { step: number; mode: Mode }) {
   const t = useTheme();
-  const params = { step: step + 1, total: STEPS.length, name: tr(STEPS[step]!) };
+  const steps = STEPS[mode];
+  const params = { step: step + 1, total: steps.length, name: tr(steps[step]!) };
   return (
     <View style={{ gap: space.sm }} accessibilityLabel={tr("screens.addVehicle.progressLabel", params)}>
       <View style={{ flexDirection: "row", gap: 6 }}>
-        {STEPS.map((s, i) => (
+        {steps.map((s, i) => (
           <View key={s} style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: i <= step ? t.primary : t.border }} />
         ))}
       </View>
@@ -41,6 +48,8 @@ function Progress({ step }: { step: number }) {
 function AddVehicleForm() {
   const t = useTheme();
   const [step, setStep] = useState(0);
+  const [mode, setMode] = useState<Mode>("vin");
+  const [car, setCar] = useState<ManualCar>(EMPTY_MANUAL_CAR);
   const [vin, setVin] = useState("");
   const [hints, setHints] = useState<OwnerHints>({});
   const [nickname, setNickname] = useState("");
@@ -65,9 +74,25 @@ function AddVehicleForm() {
       : tr("screens.addVehicle.serverError")
     : null;
 
+  // The color step is the last one in both modes.
+  const lastStep = STEPS[mode].length - 1;
+  const firstReady = mode === "vin" ? vinReady : manualReady(car);
+
   function submit() {
+    const common = { nickname: nickname.trim() || undefined, color };
     add.mutate(
-      { vin: normalized, nickname: nickname.trim() || undefined, color, ...cleanHints(hints) },
+      mode === "vin"
+        ? { vin: normalized, ...common, ...cleanHints(hints) }
+        : {
+            manual: true,
+            make: car.make.trim(),
+            model: car.model.trim(),
+            year: manualYear(car),
+            fuel: car.fuel,
+            engine: car.engine.trim() || undefined,
+            gearbox: car.gearbox ?? undefined,
+            ...common,
+          },
       {
         onSuccess: (vehicle) => {
           void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
@@ -88,9 +113,43 @@ function AddVehicleForm() {
       <GameBackground />
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.xl }} keyboardShouldPersistTaps="handled">
-          <Progress step={step} />
+          <Progress step={step} mode={mode} />
 
           {step === 0 && (
+            <Segmented<Mode>
+              value={mode}
+              onChange={(m) => {
+                setMode(m);
+                if (add.error) add.reset(); // the old error was about the other way
+              }}
+              options={[
+                { value: "vin", label: tr("screens.addVehicle.mode.vin"), icon: "document-text-outline" },
+                { value: "manual", label: tr("screens.addVehicle.mode.manual"), icon: "list-outline" },
+              ]}
+            />
+          )}
+
+          {step === 0 && mode === "manual" && (
+            <>
+              <RobotGuide mood="happy" title={tr("screens.addVehicle.manual.title")}>
+                {tr("screens.addVehicle.manual.text")}
+              </RobotGuide>
+              <ManualCarFields
+                value={car}
+                onChange={(c) => {
+                  setCar(c);
+                  if (add.error) add.reset();
+                }}
+              />
+              {vinProblem && serverError ? (
+                <Txt tone="danger" accessibilityLiveRegion="polite">
+                  {serverError}
+                </Txt>
+              ) : null}
+            </>
+          )}
+
+          {step === 0 && mode === "vin" && (
             <>
               <RobotGuide mood="happy" title={tr("screens.addVehicle.whereVinTitle")}>
                 {tr("screens.addVehicle.whereVinText")}
@@ -107,7 +166,6 @@ function AddVehicleForm() {
                 placeholder="ZFA31200003E60330"
                 autoCapitalize="characters"
                 autoCorrect={false}
-                autoFocus
                 maxLength={21}
                 error={localError && normalized.length >= 17 ? localError : vinProblem ? serverError : null}
                 helper={localError && normalized.length < 17 ? localError : vinReady ? tr("screens.addVehicle.vinFormatOk") : undefined}
@@ -116,7 +174,7 @@ function AddVehicleForm() {
             </>
           )}
 
-          {step === 1 && (
+          {step === 1 && mode === "vin" && (
             <>
               <RobotGuide mood="thinking" title={tr("screens.addVehicle.preciseTitle")}>
                 {tr("screens.addVehicle.preciseText")}
@@ -125,7 +183,7 @@ function AddVehicleForm() {
             </>
           )}
 
-          {step === 2 && (
+          {step === lastStep && (
             <>
               <RobotGuide mood={mood} title={tr("screens.addVehicle.lastTitle")}>
                 {tr("screens.addVehicle.lastText")}
@@ -160,14 +218,19 @@ function AddVehicleForm() {
         </ScrollView>
 
         <View style={{ padding: space.lg, gap: space.sm, borderTopWidth: 2, borderTopColor: t.border, backgroundColor: t.card }}>
-          {step === 0 && <Button label={tr("common.continue")} icon={dirIcon("arrow-forward")} onPress={() => setStep(1)} disabled={!vinReady} />}
-          {step === 1 && (
+          {step === 0 && <Button label={tr("common.continue")} icon={dirIcon("arrow-forward")} onPress={() => setStep(1)} disabled={!firstReady} />}
+          {step === 0 && mode === "manual" && !firstReady ? (
+            <Txt variant="caption" tone="muted" style={{ textAlign: "center" }}>
+              {tr("screens.addVehicle.manual.missing")}
+            </Txt>
+          ) : null}
+          {step === 1 && mode === "vin" && (
             <>
               <Button label={tr("common.continue")} icon={dirIcon("arrow-forward")} onPress={() => setStep(2)} />
               <Button label={tr("screens.addVehicle.skipStep")} variant="ghost" onPress={() => setStep(2)} />
             </>
           )}
-          {step === 2 && <Button label={tr("screens.addVehicle.submit")} icon="checkmark-circle-outline" cost={cost || undefined} onPress={submit} loading={add.isPending} />}
+          {step === lastStep && <Button label={tr("screens.addVehicle.submit")} icon="checkmark-circle-outline" cost={cost || undefined} onPress={submit} loading={add.isPending} />}
           {step > 0 && !add.isPending && <Button label={tr("common.back")} variant="ghost" size="md" onPress={() => setStep(step - 1)} />}
         </View>
       </KeyboardAvoidingView>

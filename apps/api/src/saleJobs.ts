@@ -44,7 +44,7 @@ export function saleCarOf(
     model: p?.model ?? v.declaredModel ?? "",
     generation: p?.generation ?? null,
     version: p?.trim ?? v.declaredVariant ?? null,
-    year: registered?.getFullYear() ?? p?.modelYear ?? null,
+    year: registered?.getFullYear() ?? v.declaredYear ?? p?.modelYear ?? null,
     firstRegistration: v.firstRegistration,
     engine: p?.engine?.description ?? null,
     fuel: vehicleFuel(v.declaredFuel, p?.engine?.fuelType),
