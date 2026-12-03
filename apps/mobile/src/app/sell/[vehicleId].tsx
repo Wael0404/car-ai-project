@@ -414,6 +414,17 @@ const formOf = (l: MyListing | null): AdForm => ({
 const formReady = (f: AdForm) =>
   f.title.trim().length >= 5 && f.description.trim().length >= 30 && Number(f.price) >= 500 && normalizePhone(f.phone) !== null;
 
+/** Test server only: what the owner typed is kept, the fields still empty or wrong get test values. */
+function testAd(f: AdForm, l: MyListing | null) {
+  const price = Number(f.price);
+  return {
+    title: f.title.trim().length >= 5 ? f.title.trim() : tr("sell.ad.testTitle"),
+    description: f.description.trim().length >= 30 ? f.description.trim() : tr("sell.ad.testDescription"),
+    priceTnd: price >= 500 ? price : (l?.estimate?.typicalTnd ?? 20_000),
+    phone: normalizePhone(f.phone) !== null ? f.phone.trim() : "70000000",
+  };
+}
+
 /* ------------------------------ Step 4: preview ------------------------------ */
 
 function StepPreview({ l }: { l: MyListing }) {
@@ -615,21 +626,31 @@ function SellScreen({ vehicleId }: { vehicleId: string }) {
         {step > 0 ? (
           <BottomBar>
             {step === 1 &&
-              (!photosOk(l) && l?.photosOptional ? (
+              (!photosOk(l) && l?.testMode ? (
                 // Test server only: go on without photos.
                 <Button label={tr("sell.photos.skipTest")} icon="play-skip-forward" variant="secondary" onPress={() => setStep(2)} />
               ) : (
                 <Button label={tr("common.continue")} icon={dirIcon("arrow-forward")} disabled={!photosOk(l)} onPress={() => setStep(2)} />
               ))}
-            {step === 2 && (
-              <Button
-                label={tr("common.continue")}
-                icon={dirIcon("arrow-forward")}
-                disabled={!formReady(form) || l?.adStatus === "PENDING"}
-                loading={save.isPending}
-                onPress={() => save.mutate(adPayload(), { onSuccess: () => setStep(3) })}
-              />
-            )}
+            {step === 2 &&
+              (!formReady(form) && l?.testMode ? (
+                // Test server only: fill what is missing with test values and go on.
+                <Button
+                  label={tr("sell.ad.skipTest")}
+                  icon="play-skip-forward"
+                  variant="secondary"
+                  loading={save.isPending}
+                  onPress={() => save.mutate(testAd(form, l), { onSuccess: () => setStep(3) })}
+                />
+              ) : (
+                <Button
+                  label={tr("common.continue")}
+                  icon={dirIcon("arrow-forward")}
+                  disabled={!formReady(form) || l?.adStatus === "PENDING"}
+                  loading={save.isPending}
+                  onPress={() => save.mutate(adPayload(), { onSuccess: () => setStep(3) })}
+                />
+              ))}
             {step === 3 && l && (
               <Button
                 label={tr("sell.publish")}

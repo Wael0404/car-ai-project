@@ -411,8 +411,8 @@ export interface MyListing {
   soldAt: string | null;
   photos: ListingPhoto[];
   minPhotos: number;
-  /** Development server only: photos can be skipped to test the flow. */
-  photosOptional?: boolean;
+  /** Development server only: photos are optional and steps can be skipped to test the flow. */
+  testMode?: boolean;
   /** What is still missing to publish. */
   missing: ("photos" | "ad" | "price" | "phone")[];
 }

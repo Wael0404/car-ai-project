@@ -29,10 +29,11 @@ const CONDITIONS = ["excellent", "good", "fair", "needs_work"] as const;
 /** Photos needed to publish (the front one included): buyers want to see the car. */
 export const MIN_PUBLISH_PHOTOS = 4;
 /**
- * Development only (same switch as the test rewards): photos become optional,
- * so the whole selling flow can be tried without the car at hand.
+ * Development only (same switch as the test rewards): photos become optional
+ * and the app offers test shortcuts, so the whole selling flow can be tried
+ * without the car at hand.
  */
-const photosOptional = () => config.ALLOW_DEV_REWARDS && !isProd;
+const testMode = () => config.ALLOW_DEV_REWARDS && !isProd;
 
 const IdParams = z.object({ id: z.uuid() });
 const PhotoParams = IdParams.extend({ photoId: z.uuid() });
@@ -93,7 +94,7 @@ function priceTag(price: number | null, estimate: unknown): "good" | "fair" | "h
 /** What is still missing before the listing can be published. */
 function missingToPublish(l: ListingFull): string[] {
   const missing: string[] = [];
-  if (!photosOptional() && (l.photos.length < MIN_PUBLISH_PHOTOS || !l.photos.some((p) => p.slot === "front"))) missing.push("photos");
+  if (!testMode() && (l.photos.length < MIN_PUBLISH_PHOTOS || !l.photos.some((p) => p.slot === "front"))) missing.push("photos");
   if (!l.title || l.title.length < 5 || !l.description || l.description.length < 30) missing.push("ad");
   if (!l.priceTnd) missing.push("price");
   if (!l.phone || !normalizePhone(l.phone)) missing.push("phone");
@@ -126,7 +127,7 @@ function ownerDto(l: ListingFull) {
     soldAt: l.soldAt,
     photos: l.photos.map(photoDto),
     minPhotos: MIN_PUBLISH_PHOTOS,
-    photosOptional: photosOptional(),
+    testMode: testMode(),
     missing: missingToPublish(l),
   };
 }
