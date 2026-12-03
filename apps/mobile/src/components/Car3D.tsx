@@ -1,6 +1,7 @@
-/* eslint-disable react-hooks/refs, react-hooks/immutability, react-hooks/preserve-manual-memoization --
+/* eslint-disable react-hooks/refs, react-hooks/immutability, react-hooks/preserve-manual-memoization, react/no-unknown-property --
    The 3D frame loop (useFrame) and the drag gesture keep mutable state in refs
-   outside React rendering on purpose; this is the react-three-fiber pattern. */
+   outside React rendering on purpose; this is the react-three-fiber pattern.
+   Its elements take three.js props (position, args, material), unknown to the DOM rule. */
 import { Canvas, useFrame, useLoader } from "@react-three/fiber/native";
 import { Component, Suspense, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from "react";
 import { PanResponder, StyleSheet, View } from "react-native";
@@ -63,7 +64,7 @@ function ProceduralCar({ bodyType, color }: { bodyType: BodyType; color: string 
   const cabinY = bodyY + s.bodyHeight / 2 + s.cabinHeight / 2;
   const axle = s.length / 2 - s.wheelRadius * 1.9;
   const wheelX = s.width / 2 - 0.12;
-  const wheels: Array<[number, number]> = [
+  const wheels: [number, number][] = [
     [wheelX, axle], [-wheelX, axle], [wheelX, -axle], [-wheelX, -axle],
   ];
 

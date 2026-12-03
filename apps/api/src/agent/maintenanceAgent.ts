@@ -36,7 +36,6 @@ export const MaintenanceItemSchema = z.object({
   intervalMonths: z.number().int().nullable().describe("Every N months, null if only km-based"),
   note: z.string().describe("Short French note: what it depends on, warning, part details; empty if none"),
 });
-export type MaintenanceItem = z.infer<typeof MaintenanceItemSchema>;
 
 const PlanSchema = z.object({
   items: z.array(MaintenanceItemSchema),

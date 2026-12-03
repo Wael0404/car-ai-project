@@ -58,7 +58,7 @@ function nextText(n: Next, item: Item): { title: string; detail: string | null }
 }
 
 /** "8 000 km parcourus sur 10 000 km depuis la dernière vidange" (or the time, whichever is further). */
-function usedText(n: Next, item: Item, last: Entry, mileageKm: number): string {
+function usedText(item: Item, last: Entry, mileageKm: number): string {
   const kmDone = Math.max(0, mileageKm - last.km);
   const monthsDone = Math.max(0, Math.round((Date.now() - new Date(`${last.date}T12:00:00`).getTime()) / (30.44 * 86_400_000)));
   const byKm = item.intervalKm ? kmDone / item.intervalKm : -1;
@@ -166,7 +166,7 @@ export function OilLogCard({ vehicleId, mileageKm }: { vehicleId: string; mileag
             {text.detail ? <Txt variant="caption">{text.detail}</Txt> : null}
           </View>
           {n.used !== null && last && mileageKm !== null ? (
-            <Progress used={n.used} color={tone} label={usedText(n, item, last, mileageKm)} />
+            <Progress used={n.used} color={tone} label={usedText(item, last, mileageKm)} />
           ) : null}
         </View>
       ) : n?.estimated ? (

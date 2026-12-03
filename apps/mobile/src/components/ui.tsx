@@ -57,10 +57,6 @@ export function Txt({
 const RELIEF_LIGHT: TextStyle = { textShadowColor: "rgba(255,255,255,0.9)", textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 1 };
 const RELIEF_DARK: TextStyle = { textShadowColor: "rgba(0,0,0,0.5)", textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 2 };
 
-/** Kept for older components. */
-export function Title({ children }: { children: ReactNode }) {
-  return <Txt variant="title">{children}</Txt>;
-}
 export function Body({ children, muted, style }: { children: ReactNode; muted?: boolean; style?: StyleProp<TextStyle> }) {
   return (
     <Txt tone={muted ? "muted" : "default"} style={style}>
@@ -257,22 +253,6 @@ export function Button({
 /** White label on a shiny button: a slight shadow so it reads on every part of the gradient. */
 const LABEL_SHADOW: TextStyle = { textShadowColor: "rgba(0,0,0,0.28)", textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 2 };
 
-/** A round game button with an icon (settings, close...): sinks when pressed. */
-export function IconButton({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
-  const t = useTheme();
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} hitSlop={8} onPress={onPress}>
-      {({ pressed }) => (
-        <View style={{ borderRadius: radius.pill, backgroundColor: t.edge, paddingBottom: pressed ? 1 : edge.small + 1, marginTop: pressed ? edge.small : 0 }}>
-          <View style={[styles.iconButton, { backgroundColor: t.card, borderColor: t.border }]}>
-            <Ionicons name={icon} size={21} color={t.text} />
-          </View>
-        </View>
-      )}
-    </Pressable>
-  );
-}
-
 /**
  * Back button of the top bar, game style: a small round raised button. The
  * arrow points left in both languages, like the system one it replaces (the
@@ -466,7 +446,7 @@ export function Segmented<T extends string>({
   onChange,
 }: {
   value: T;
-  options: Array<{ value: T; label: string; icon?: IconName }>;
+  options: { value: T; label: string; icon?: IconName }[];
   onChange: (v: T) => void;
 }) {
   const t = useTheme();
@@ -511,7 +491,7 @@ export function ScrollTabs<T extends string>({
   onChange,
 }: {
   value: T;
-  options: Array<{ value: T; label: string; icon?: IconName }>;
+  options: { value: T; label: string; icon?: IconName }[];
   onChange: (v: T) => void;
 }) {
   const t = useTheme();
@@ -688,7 +668,7 @@ function StepRow({ label, state }: { label: string; state: StepState }) {
 }
 
 /** Steps of a job Robi is doing, e.g. the analysis of a new car: live, like an agent at work. */
-export function Steps({ steps }: { steps: Array<{ label: string; state: StepState }> }) {
+export function Steps({ steps }: { steps: { label: string; state: StepState }[] }) {
   return (
     <View style={{ gap: space.md }}>
       {steps.map((s) => (
@@ -755,7 +735,6 @@ const styles = StyleSheet.create({
   },
   /** Light reflection at the top of a colored button. */
   shine: { position: "absolute", top: 4, start: 18, end: 18, height: 6, borderRadius: 3, backgroundColor: "rgba(255,255,255,0.22)" },
-  iconButton: { width: 44, height: 44, borderRadius: radius.pill, borderWidth: 2, alignItems: "center", justifyContent: "center" },
   input: { flexDirection: "row", alignItems: "center", gap: space.sm, borderRadius: radius.lg, borderWidth: 2, paddingHorizontal: 14 },
   pill: {
     flexDirection: "row",

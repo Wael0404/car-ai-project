@@ -13,7 +13,7 @@ import { disableReminder, enableReminder, reminderWhen, useReminder } from "@/li
 import { space, useTheme, useThemePreference, type ThemePreference } from "@/lib/theme";
 
 // Text keys, translated while rendering.
-const OPTIONS: Array<{ value: ThemePreference; label: TKey; hint: TKey; icon: IconName }> = [
+const OPTIONS: { value: ThemePreference; label: TKey; hint: TKey; icon: IconName }[] = [
   { value: "light", label: "screens.settings.theme.light", hint: "screens.settings.theme.lightHint", icon: "sunny-outline" },
   { value: "dark", label: "screens.settings.theme.dark", hint: "screens.settings.theme.darkHint", icon: "moon-outline" },
   { value: "system", label: "screens.settings.theme.system", hint: "screens.settings.theme.systemHint", icon: "phone-portrait-outline" },
@@ -157,7 +157,7 @@ function ReminderChoice() {
 function LanguageChoice() {
   const t = useTheme();
   const { lang, setLang } = useLanguage();
-  const options: Array<{ value: Lang; label: string; hint: string }> = [
+  const options: { value: Lang; label: string; hint: string }[] = [
     { value: "fr", label: tr("lang.fr"), hint: tr("lang.frHint") },
     { value: "ar", label: tr("lang.ar"), hint: tr("lang.arHint") },
   ];

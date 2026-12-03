@@ -87,9 +87,9 @@ function SummaryRow({ icon, label, value, first }: { icon: IconName; label: stri
 }
 
 /** Plain-word summary; rows with nothing to say are left out. */
-function summaryRows(r: Report, mileageKm: number | null): Array<{ icon: IconName; label: string; value: string }> {
+function summaryRows(r: Report, mileageKm: number | null): { icon: IconName; label: string; value: string }[] {
   const x = r.totals;
-  const rows: Array<{ icon: IconName; label: string; value: string }> = [];
+  const rows: { icon: IconName; label: string; value: string }[] = [];
   if (mileageKm !== null) rows.push({ icon: "speedometer-outline", label: tr("history.summary.currentKm"), value: km(mileageKm) });
   if (x.avgKmPerMonth !== null) {
     rows.push({ icon: "trending-up-outline", label: tr("history.summary.avgKm"), value: tr("unit.perMonth", { value: km(x.avgKmPerMonth) }) });
@@ -102,7 +102,7 @@ function summaryRows(r: Report, mileageKm: number | null): Array<{ icon: IconNam
   return rows;
 }
 
-function Summary({ rows }: { rows: Array<{ icon: IconName; label: string; value: string }> }) {
+function Summary({ rows }: { rows: { icon: IconName; label: string; value: string }[] }) {
   return (
     <Card style={{ paddingVertical: space.xs }}>
       {rows.map((row, i) => (
@@ -145,7 +145,7 @@ function Services({ vehicleId, records }: { vehicleId: string; records: Report["
   }
 
   // Group by month, newest first (records already come newest first).
-  const groups: Array<{ month: string; rows: Report["records"] }> = [];
+  const groups: { month: string; rows: Report["records"] }[] = [];
   for (const r of shown) {
     const m = monthLabel(r.date);
     const g = groups.at(-1);
@@ -206,7 +206,7 @@ function Services({ vehicleId, records }: { vehicleId: string; records: Report["
 /* --------------------------- Dépenses, kilométrage --------------------------- */
 
 /** Figures behind a chart, for screen readers and anyone who prefers a list. */
-function DataList({ rows }: { rows: Array<{ key: string; label: string; value: string }> }) {
+function DataList({ rows }: { rows: { key: string; label: string; value: string }[] }) {
   const t = useTheme();
   return (
     <View>
@@ -371,7 +371,7 @@ function describe(e: VehicleEvent): { icon: IconName; title: string; detail?: st
 function ChangeLog({ events }: { events: VehicleEvent[] }) {
   const t = useTheme();
   const [open, setOpen] = useState(false);
-  const days: Array<{ day: string; events: VehicleEvent[] }> = [];
+  const days: { day: string; events: VehicleEvent[] }[] = [];
   for (const e of events) {
     const day = localDay(e.date);
     const g = days.at(-1);

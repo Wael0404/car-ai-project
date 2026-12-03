@@ -205,7 +205,7 @@ function MileageCard({ vehicleId, mileageKm }: { vehicleId: string; mileageKm: n
   );
 }
 
-const GROUPS: Array<{ status: MaintenanceItem["status"]; titleKey: TKey }> = [
+const GROUPS: { status: MaintenanceItem["status"]; titleKey: TKey }[] = [
   { status: "overdue", titleKey: "vehicle.groups.overdue" },
   { status: "soon", titleKey: "vehicle.groups.soon" },
   { status: "ok", titleKey: "vehicle.groups.later" },

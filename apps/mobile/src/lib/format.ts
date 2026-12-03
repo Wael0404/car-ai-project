@@ -69,11 +69,6 @@ export function checkDayFr(input: string, now: Date = new Date()): { day: string
   return { day: `${y}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}` };
 }
 
-export function parseDayFr(input: string, now: Date = new Date()): string | null {
-  const r = checkDayFr(input, now);
-  return "day" in r ? r.day : null;
-}
-
 /**
  * Digits typed -> "JJ/MM/AAAA" as the owner types. Once the slashes are
  * there, the owner's segments are kept, so fixing one digit in the middle

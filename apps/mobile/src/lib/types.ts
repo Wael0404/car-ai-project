@@ -183,7 +183,7 @@ export interface Credits {
   adsToday: number;
   /** Development server: ads are simulated (Expo Go has no ad SDK). */
   devRewards: boolean;
-  history: Array<{ id: string; delta: number; reason: CreditReason; date: string }>;
+  history: { id: string; delta: number; reason: CreditReason; date: string }[];
 }
 
 export interface PartPrices {
@@ -243,7 +243,7 @@ export interface OilLog {
     /** No oil change recorded yet: the due point is an estimate. */
     estimated: boolean;
   } | null;
-  entries: Array<{
+  entries: {
     recordId: string;
     date: string;
     km: number;
@@ -252,15 +252,15 @@ export interface OilLog {
     alsoDone: string[];
     kmSincePrevious: number | null;
     monthsSincePrevious: number | null;
-  }>;
+  }[];
 }
 
 export interface Report {
   totals: { spentTnd: number; servicesDone: number; avgKmPerMonth: number | null; lastMileageKm: number | null };
-  mileage: Array<{ date: string; km: number }>;
-  spendByMonth: Array<{ month: string; totalTnd: number }>;
-  spendByCategory: Array<{ category: string; totalTnd: number; count: number }>;
-  records: Array<{ id: string; itemId: string; itemName: string | null; category: string | null; km: number; costTnd: number | null; date: string }>;
+  mileage: { date: string; km: number }[];
+  spendByMonth: { month: string; totalTnd: number }[];
+  spendByCategory: { category: string; totalTnd: number; count: number }[];
+  records: { id: string; itemId: string; itemName: string | null; category: string | null; km: number; costTnd: number | null; date: string }[];
 }
 
 /* ------------------------------ Selling a car ------------------------------ */
@@ -418,8 +418,6 @@ export interface MyListing {
   soldAt: string | null;
   photos: ListingPhoto[];
   minPhotos: number;
-  /** Development server only: photos are optional and steps can be skipped to test the flow. */
-  testMode?: boolean;
   /** What is still missing to publish. */
   missing: ("photos" | "ad" | "price" | "phone")[];
 }

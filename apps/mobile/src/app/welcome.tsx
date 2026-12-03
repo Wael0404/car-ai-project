@@ -12,7 +12,7 @@ import { space, useTheme } from "@/lib/theme";
 import { GameBackground } from "@/components/game";
 
 // Text keys, translated while rendering (the language can change on this screen).
-const SLIDES: Array<{ mood: RobotMood; title: TKey; text: TKey; points: Array<{ icon: IconName; text: TKey }> }> = [
+const SLIDES: { mood: RobotMood; title: TKey; text: TKey; points: { icon: IconName; text: TKey }[] }[] = [
   {
     mood: "wave",
     title: "screens.welcome.slide1.title",

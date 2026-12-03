@@ -45,7 +45,7 @@ export function LineChart({
   formatX,
   accessibilityLabel,
 }: {
-  points: Array<{ x: number; y: number }>;
+  points: { x: number; y: number }[];
   height?: number;
   formatY: (v: number) => string;
   /** Short form for the axis (e.g. "85 k"); the selected value uses formatY. */
@@ -131,7 +131,7 @@ export function BarChart({
   formatTick = formatValue,
   accessibilityLabel,
 }: {
-  bars: Array<{ key: string; label: string; longLabel: string; value: number }>;
+  bars: { key: string; label: string; longLabel: string; value: number }[];
   height?: number;
   formatValue: (v: number) => string;
   formatTick?: (v: number) => string;
@@ -225,7 +225,7 @@ export function BarChart({
 }
 
 /** Horizontal magnitude bars for a short ranked list (e.g. spend per category). */
-export function RankBars({ rows, formatValue }: { rows: Array<{ key: string; label: string; value: number; sub?: string }>; formatValue: (v: number) => string }) {
+export function RankBars({ rows, formatValue }: { rows: { key: string; label: string; value: number; sub?: string }[]; formatValue: (v: number) => string }) {
   const t = useTheme();
   const max = Math.max(1, ...rows.map((r) => r.value));
   return (

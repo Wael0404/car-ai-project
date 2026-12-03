@@ -251,7 +251,7 @@ export function PartOffers({ data, icon }: { data: PartPrices; icon: IconName })
   const open = openIdx === null ? null : (data.offers[openIdx] ?? null);
 
   // Keep the agent's order (cheapest first) inside each part.
-  const groups: Array<{ part: string; offers: PartOffer[] }> = [];
+  const groups: { part: string; offers: PartOffer[] }[] = [];
   for (const o of data.offers) {
     const g = groups.find((x) => x.part === o.part);
     if (g) g.offers.push(o);
