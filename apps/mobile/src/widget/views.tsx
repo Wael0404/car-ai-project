@@ -14,9 +14,9 @@ export async function loadWidgetState(): Promise<WidgetState> {
 }
 
 /** The widget in the phone's light and dark themes. */
-export function widgetViews(s: WidgetState, height: number) {
+export function widgetViews(s: WidgetState, height: number, width: number) {
   return {
-    light: <CheckinHomeWidget snap={s.snap} entry={s.entry} theme="light" height={height} />,
-    dark: <CheckinHomeWidget snap={s.snap} entry={s.entry} theme="dark" height={height} />,
+    light: <CheckinHomeWidget snap={s.snap} entry={s.entry} theme="light" height={height} width={width} />,
+    dark: <CheckinHomeWidget snap={s.snap} entry={s.entry} theme="dark" height={height} width={width} />,
   };
 }

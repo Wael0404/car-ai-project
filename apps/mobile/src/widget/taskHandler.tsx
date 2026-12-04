@@ -1,7 +1,7 @@
 import * as SecureStore from "expo-secure-store";
 import type { WidgetTaskHandlerProps } from "react-native-android-widget";
 import { setCurrentLang } from "@/i18n";
-import { backToKm, entryAlive, pressKey, setMode, startEntry, submitEntry, withPending, type WidgetEntry } from "./entry";
+import { backToKm, entryAlive, pressKey, selectField, setMode, startEntry, submitEntry, withPending, type WidgetEntry } from "./entry";
 import { addPending, currentCar, loadEntry, loadPending, loadSnapshot, nextCar, saveEntry, saveSnapshot } from "./snapshot";
 import { widgetViews } from "./views";
 
@@ -59,6 +59,9 @@ async function handle(props: WidgetTaskHandlerProps) {
     case "ENTRY_MODE":
       if (entry) entry = setMode(entry, data.mode === "l" ? "l" : "dt");
       break;
+    case "ENTRY_FIELD":
+      if (entry) entry = selectField(entry, data.field === "fuel" ? "fuel" : "km");
+      break;
     case "ENTRY_CANCEL":
       entry = null;
       break;
@@ -86,7 +89,7 @@ async function handle(props: WidgetTaskHandlerProps) {
     }
   }
 
-  props.renderWidget(widgetViews({ snap: withPending(snap, pending), entry }, props.widgetInfo.height));
+  props.renderWidget(widgetViews({ snap: withPending(snap, pending), entry }, props.widgetInfo.height, props.widgetInfo.width));
   if (entry !== stored) await saveEntry(entry);
 }
 

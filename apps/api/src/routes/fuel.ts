@@ -7,6 +7,8 @@ import { computeConsumption, estimateNorm, judge, PUMP_PRICE_TND, saneNorm, type
 import { prisma } from "../lib/db.js";
 import { vehicleFuel, type Fuel } from "../lib/fuel.js";
 import { logEvent } from "../lib/history.js";
+import { registeredSince, type PlanItem } from "../lib/maintenance.js";
+import { buildOilLog, drivingRate, oilChangeDate } from "../lib/oilLog.js";
 import { maintenanceKey } from "../maintenanceJobs.js";
 import type { Prisma } from "../generated/prisma/client.js";
 
@@ -35,6 +37,7 @@ const DUE_AFTER_MS = 6 * 86_400_000;
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
 type VehicleRow = Prisma.VehicleGetPayload<{ include: { spec: true } }>;
+type PlanRow = Prisma.MaintenancePlanGetPayload<object>;
 
 function profileOf(v: VehicleRow): VehicleProfile | null {
   return v.spec.status === "READY" ? (v.spec.data as unknown as VehicleProfile | null) : null;
@@ -115,6 +118,24 @@ async function normFor(v: VehicleRow, fuel: Fuel | null, log: FastifyBaseLogger)
   return { norm: estimate, pending: !row || row.status === "PENDING" || stuck || retry };
 }
 
+/**
+ * The next oil change of a car (phone widget): when it is due (by time, or
+ * at the car's usual pace), at what mileage, and how far it is.
+ */
+function nextOilChange(
+  v: VehicleRow & { maintenanceRecords: Prisma.MaintenanceRecordGetPayload<object>[]; fuelEntries: { createdAt: Date; odometerKm: number }[] },
+  plan: PlanRow | undefined,
+  fuel: Fuel | null,
+  now = new Date(),
+) {
+  if (!plan || !Array.isArray(plan.items) || v.mileageKm === null || fuel === "Électrique") return null;
+  const since = registeredSince(v);
+  const log = buildOilLog(plan.items as unknown as PlanItem[], v.maintenanceRecords, v.mileageKm, since, now);
+  if (!log.next) return null;
+  const pace = drivingRate(v.fuelEntries.map((e) => ({ date: e.createdAt, odometerKm: e.odometerKm })), v.mileageKm, since, now);
+  return { status: log.next.status, dueKm: log.next.nextDueKm, kmLeft: log.next.kmLeft, date: oilChangeDate(log.next, pace, now) };
+}
+
 /* ------------------------------------ Routes ------------------------------------ */
 
 /**
@@ -169,9 +190,19 @@ export async function fuelRoutes(app: FastifyInstance) {
   app.get("/checkins", async (req) => {
     const vehicles = await prisma.vehicle.findMany({
       where: { userId: req.user.sub },
-      include: { spec: true, fuelEntries: { orderBy: [{ odometerKm: "desc" }, { createdAt: "desc" }], take: 12, select: { createdAt: true, odometerKm: true, liters: true } } },
+      include: {
+        spec: true,
+        maintenanceRecords: true,
+        fuelEntries: { orderBy: [{ odometerKm: "desc" }, { createdAt: "desc" }], take: 12, select: { createdAt: true, odometerKm: true, liters: true } },
+      },
       orderBy: { createdAt: "asc" },
     });
+    const planKey = (v: VehicleRow) => {
+      const p = profileOf(v);
+      return p ? maintenanceKey(p) : null;
+    };
+    const keys = [...new Set(vehicles.map(planKey).filter((k): k is string => !!k))];
+    const plans = new Map((await prisma.maintenancePlan.findMany({ where: { key: { in: keys }, status: "READY" } })).map((p) => [p.key, p]));
     const items = await Promise.all(
       vehicles.map(async (v) => {
         const fuel = fuelOf(v);
@@ -186,6 +217,7 @@ export async function fuelRoutes(app: FastifyInstance) {
           due: !last || Date.now() - last.getTime() > DUE_AFTER_MS,
           avgL100: consumption.avgL100,
           verdict: consumption.avgL100 !== null && norm ? judge(consumption.avgL100, norm) : null,
+          oil: nextOilChange(v, plans.get(planKey(v) ?? ""), fuel),
         };
       }),
     );

@@ -156,6 +156,11 @@ export const fr = {
   "fuel.phone.refusedTitle": "Point du widget non enregistré",
   "fuel.phone.refusedText": "{car} : {reason}\n\nVous aviez tapé : {typed}.",
   "fuel.phone.fix": "Corriger",
+  "fuel.phone.oilDate": "🛢️ Vidange : {date}",
+  "fuel.phone.oilIn": "dans {km}",
+  "fuel.phone.oilOnlyKm": "🛢️ Vidange dans {km}",
+  "fuel.phone.oilLate": "🛢️ Vidange en retard !",
+  "fuel.phone.oilOver": "dépassée de {km}",
 
   "fuel.day.1": "dimanche",
   "fuel.day.2": "lundi",
@@ -330,6 +335,11 @@ export const ar: { [K in keyof typeof fr]: string } = {
   "fuel.phone.refusedTitle": "لم تُسجَّل حصيلة الويدجت",
   "fuel.phone.refusedText": "{car}: {reason}\n\nكتبت: {typed}.",
   "fuel.phone.fix": "تصحيح",
+  "fuel.phone.oilDate": "🛢️ تغيير الزيت: {date}",
+  "fuel.phone.oilIn": "بعد {km}",
+  "fuel.phone.oilOnlyKm": "🛢️ تغيير الزيت بعد {km}",
+  "fuel.phone.oilLate": "🛢️ تغيير الزيت متأخر!",
+  "fuel.phone.oilOver": "تجاوز بـ {km}",
 
   "fuel.day.1": "أحد",
   "fuel.day.2": "اثنين",

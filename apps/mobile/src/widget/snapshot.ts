@@ -1,5 +1,5 @@
 import * as SecureStore from "expo-secure-store";
-import type { ConsumptionVerdict } from "@/lib/types";
+import type { ConsumptionVerdict, NextOil } from "@/lib/types";
 import type { PendingCheckin, WidgetEntry } from "./entry";
 
 /**
@@ -27,6 +27,8 @@ export interface WidgetCar {
   fuel?: string | null;
   /** Electric: only the mileage is typed. */
   electric?: boolean;
+  /** The next oil change. */
+  oil?: NextOil | null;
   /** Check-ins typed on the widget, waiting for the app (added when drawn). */
   pending?: number;
 }

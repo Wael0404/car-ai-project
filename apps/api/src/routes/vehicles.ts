@@ -12,7 +12,7 @@ import { enqueueVinResearch } from "../lib/queue.js";
 import { normalizeCode } from "../lib/specReuse.js";
 import { buildReport, logEvent } from "../lib/history.js";
 import { buildOilLog } from "../lib/oilLog.js";
-import { computeDue, parseRegistrationDate, parseServiceDate, type PlanItem } from "../lib/maintenance.js";
+import { computeDue, parseRegistrationDate, parseServiceDate, registeredSince, type PlanItem } from "../lib/maintenance.js";
 import { ensureMaintenancePlan, maintenanceKey } from "../maintenanceJobs.js";
 import { getOrQueuePrices, type StoredOffer } from "../priceJobs.js";
 import { deleteListingPhotos } from "../saleJobs.js";
@@ -135,11 +135,6 @@ async function loadCatalog(vehicles: VehicleWithSpec[]): Promise<Map<string, Cat
   if (keys.length === 0) return new Map();
   const rows = await prisma.carModel3D.findMany({ where: { key: { in: keys } } });
   return new Map(rows.map((r) => [r.key, r]));
-}
-
-/** When the car was first registered: the carte grise, else the middle of the year picked by the owner. */
-function registeredSince(v: { firstRegistration: string | null; declaredYear: number | null }): Date | null {
-  return parseRegistrationDate(v.firstRegistration) ?? (v.declaredYear ? new Date(v.declaredYear, 6, 1) : null);
 }
 
 function toDto(v: VehicleWithSpec, catalog: Map<string, CatalogRow>) {

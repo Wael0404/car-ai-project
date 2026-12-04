@@ -122,6 +122,11 @@ export function computeDue(
   return result.sort((a, b) => rank[a.status] - rank[b.status] || (a.kmLeft ?? Infinity) - (b.kmLeft ?? Infinity));
 }
 
+/** When the car was first registered: the carte grise, else the middle of the year picked by the owner. */
+export function registeredSince(v: { firstRegistration: string | null; declaredYear: number | null }): Date | null {
+  return parseRegistrationDate(v.firstRegistration) ?? (v.declaredYear ? new Date(v.declaredYear, 6, 1) : null);
+}
+
 /** Parses "2020/11/30", "30/11/2020" or "2020-11-30". */
 export function parseRegistrationDate(value: string | null | undefined): Date | null {
   if (!value) return null;

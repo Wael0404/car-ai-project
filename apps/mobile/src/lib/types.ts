@@ -310,6 +310,17 @@ export interface CheckinStatus {
   due: boolean;
   avgL100: number | null;
   verdict: ConsumptionVerdict | null;
+  /** The next oil change (phone widget); null when unknown. */
+  oil?: NextOil | null;
+}
+
+/** When the next oil change is due: the day (by time or at the usual pace) and the mileage. */
+export interface NextOil {
+  status: "overdue" | "soon" | "ok";
+  dueKm: number | null;
+  kmLeft: number | null;
+  /** YYYY-MM-DD */
+  date: string | null;
 }
 
 export type CarCondition = "excellent" | "good" | "fair" | "needs_work";

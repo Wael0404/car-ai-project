@@ -30,7 +30,7 @@ async function refreshPhoneWidget() {
   const { loadWidgetState, widgetViews } = require("./views") as typeof import("./views");
   await widgetLib().requestWidgetUpdate({
     widgetName: WIDGET_NAME,
-    renderWidget: async (info) => widgetViews(await loadWidgetState(), info.height),
+    renderWidget: async (info) => widgetViews(await loadWidgetState(), info.height, info.width),
     widgetNotFound: () => {},
   });
 }
@@ -63,6 +63,7 @@ export function usePhoneWidgetSync(cars: Vehicle[] | undefined, checkins: Checki
           verdict: s?.verdict ?? null,
           fuel: s?.fuel ?? null,
           electric: s?.fuel === "Électrique",
+          oil: s?.oil ?? null,
         };
       }),
     }).catch(() => {});

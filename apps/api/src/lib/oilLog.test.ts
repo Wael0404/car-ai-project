@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { computeDue, type PlanItem } from "./maintenance.js";
-import { buildOilLog, findOilItem, type OilRecord } from "./oilLog.js";
+import { buildOilLog, drivingRate, findOilItem, oilChangeDate, type OilRecord } from "./oilLog.js";
 
 const plan: PlanItem[] = [
   { id: "huile-boite", name: "Huile de boîte", category: "transmission", action: "vidanger", intervalKm: 60000, intervalMonths: null, note: "" },
@@ -79,5 +79,32 @@ describe("buildOilLog", () => {
   it("works without mileage and without an oil item", () => {
     expect(buildOilLog(plan, [], null, null, NOW).next).toBeNull();
     expect(buildOilLog([plan[2]!], [], 1000, null, NOW)).toEqual({ item: null, mileageKm: 1000, next: null, entries: [] });
+  });
+});
+
+describe("next oil change date", () => {
+  const now = new Date("2026-12-10T12:00:00");
+  const day = 86_400_000;
+
+  it("reads the driving pace from the weekly check-ins", () => {
+    const readings = [
+      { date: new Date(now.getTime() - 14 * day), odometerKm: 150_000 },
+      { date: now, odometerKm: 150_700 },
+    ];
+    expect(drivingRate(readings, 150_700, null, now)).toBeCloseTo(50);
+  });
+
+  it("falls back to the mileage since the first registration, else unknown", () => {
+    expect(drivingRate([], 36_500, new Date(now.getTime() - 730 * day), now)).toBeCloseTo(50);
+    expect(drivingRate([{ date: now, odometerKm: 1 }], null, null, now)).toBeNull();
+  });
+
+  it("takes the earlier of the time limit and the day the due mileage is reached", () => {
+    // 3000 km left at 50 km/day: in 60 days (8 Feb), before the 1 Mar time limit.
+    expect(oilChangeDate({ nextDueDate: "2027-03-01", kmLeft: 3000 }, 50, now)).toBe("2027-02-08");
+    // Driven little: the time limit comes first.
+    expect(oilChangeDate({ nextDueDate: "2027-03-01", kmLeft: 3000 }, 5, now)).toBe("2027-03-01");
+    expect(oilChangeDate({ nextDueDate: null, kmLeft: 3000 }, null, now)).toBeNull();
+    expect(oilChangeDate({ nextDueDate: "2027-03-01", kmLeft: -200 }, 50, now)).toBe("2026-12-10");
   });
 });

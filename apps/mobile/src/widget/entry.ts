@@ -2,9 +2,10 @@ import type { WidgetCar, WidgetSnapshot } from "./snapshot";
 
 /**
  * Typing the weekly check-in on the phone's home-screen widget. Android
- * widgets cannot hold text fields, so the widget shows its own keypad:
- * first the mileage, then the fuel put in. The check-in is kept on the
- * phone (pending) and the app sends it the next time it opens.
+ * widgets cannot hold text fields, so the widget shows its own keypad
+ * under two boxes, the mileage and the fuel paid (the box touched is typed
+ * in). The check-in is kept on the phone (pending) and the app sends it
+ * the next time it opens.
  *
  * Pure functions only: the widget's task handler stores the results.
  */
@@ -13,6 +14,7 @@ export type EntryError = "km" | "kmLower" | "tooHigh" | "full";
 
 export interface WidgetEntry {
   carId: string;
+  /** The box the keypad types in. */
   step: "km" | "fuel";
   /** Digits typed. */
   km: string;
@@ -80,9 +82,20 @@ function kmJump(car: WidgetCar, km: number, now: number): boolean {
   return km - floor > Math.max(3000, days * 1500);
 }
 
+/** Touching one of the two boxes (mileage, fuel): the keypad types there. */
+export const selectField = (e: WidgetEntry, field: "km" | "fuel", now = Date.now()): WidgetEntry => ({ ...e, step: field, error: null, updatedAt: now });
+
+function kmError(e: WidgetEntry, car: WidgetCar, now: number): EntryError | null {
+  if (!e.km) return "km";
+  const km = Number(e.km);
+  if (km < (car.mileageKm ?? 0)) return "kmLower";
+  if (kmJump(car, km, now)) return "tooHigh";
+  return null;
+}
+
 /**
  * The "next" / "save" key. Returns the entry to show (the same with an
- * error, the next step) or, when done, the check-in to keep.
+ * error, or on the fuel box) or, when done, the check-in to keep.
  */
 export function submitEntry(
   e: WidgetEntry,
@@ -90,16 +103,14 @@ export function submitEntry(
   pendingCount: number,
   now = Date.now(),
 ): { entry: WidgetEntry; pending: null } | { entry: null; pending: PendingCheckin } {
-  const fail = (error: EntryError) => ({ entry: { ...e, error, updatedAt: now }, pending: null });
+  const fail = (error: EntryError, step = e.step) => ({ entry: { ...e, step, error, updatedAt: now }, pending: null });
   const km = Number(e.km);
-  if (e.step === "km") {
-    if (!e.km) return fail("km");
-    if (km < (car.mileageKm ?? 0)) return fail("kmLower");
-    if (kmJump(car, km, now)) return fail("tooHigh");
-    if (!car.electric) return { entry: { ...e, step: "fuel", error: null, updatedAt: now }, pending: null };
-  }
+  // The mileage is checked first, even when the fuel box was typed first.
+  const badKm = kmError(e, car, now);
+  if (badKm) return fail(badKm, "km");
+  if (e.step === "km" && !car.electric) return { entry: { ...e, step: "fuel", error: null, updatedAt: now }, pending: null };
   const fuel = car.electric ? 0 : fuelValue(e.fuel);
-  if (fuel > (e.mode === "dt" ? MAX_AMOUNT_TND : MAX_LITERS)) return fail("tooHigh");
+  if (fuel > (e.mode === "dt" ? MAX_AMOUNT_TND : MAX_LITERS)) return fail("tooHigh", "fuel");
   if (pendingCount >= MAX_PENDING) return fail("full");
   const at = new Date(now).toISOString();
   return {
@@ -127,7 +138,13 @@ export function withPending(snap: WidgetSnapshot | null, pending: PendingCheckin
       if (mine.length === 0) return c;
       const km = Math.max(c.mileageKm ?? 0, ...mine.map((p) => p.odometerKm));
       const last = mine.map((p) => p.at).sort().at(-1)!;
-      return { ...c, mileageKm: km, lastCheckinAt: !c.lastCheckinAt || last > c.lastCheckinAt ? last : c.lastCheckinAt, pending: mine.length };
+      // The kilometers typed bring the oil change closer.
+      const driven = km - (c.mileageKm ?? km);
+      const oil =
+        c.oil && c.oil.kmLeft !== null && driven > 0
+          ? { ...c.oil, kmLeft: c.oil.kmLeft - driven, status: c.oil.kmLeft - driven <= 0 ? ("overdue" as const) : c.oil.status }
+          : c.oil;
+      return { ...c, mileageKm: km, lastCheckinAt: !c.lastCheckinAt || last > c.lastCheckinAt ? last : c.lastCheckinAt, pending: mine.length, oil };
     }),
   };
 }
