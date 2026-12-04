@@ -64,6 +64,7 @@ export function usePhoneWidgetSync(cars: Vehicle[] | undefined, checkins: Checki
           fuel: s?.fuel ?? null,
           electric: s?.fuel === "Électrique",
           oil: s?.oil ?? null,
+          ...(s && s.priceTnd !== undefined ? { priceTnd: s.priceTnd } : {}),
         };
       }),
     }).catch(() => {});
@@ -96,6 +97,7 @@ async function sendPendingCheckins(): Promise<{ sent: PendingCheckin[]; refused:
         odometerKm: p.odometerKm,
         ...(p.liters ? { liters: p.liters } : {}),
         ...(p.amountTnd ? { amountTnd: p.amountTnd } : {}),
+        ...(p.priceTnd ? { priceTnd: p.priceTnd } : {}),
         recordedAt: p.at,
       });
       sent.push(p);

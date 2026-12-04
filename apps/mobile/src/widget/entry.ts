@@ -1,27 +1,33 @@
 import type { WidgetCar, WidgetSnapshot } from "./snapshot";
 
 /**
- * Typing the weekly check-in on the phone's home-screen widget. Android
- * widgets cannot hold text fields, so the widget shows its own keypad
- * under two boxes, the mileage and the fuel paid (the box touched is typed
- * in). The check-in is kept on the phone (pending) and the app sends it
- * the next time it opens.
+ * Typing the weekly check-in on the phone's home-screen widget, like the
+ * app's "Point de la semaine" form: the mileage, the fuel put in (in
+ * dinars, in liters, or none) and the price per liter. Android widgets
+ * cannot hold text fields, so the widget shows its own keypad: it types in
+ * the box touched. The check-in is kept on the phone (pending) and the app
+ * sends it the next time it opens.
  *
  * Pure functions only: the widget's task handler stores the results.
  */
 
-export type EntryError = "km" | "kmLower" | "tooHigh" | "full";
+export type EntryError = "km" | "kmLower" | "tooHigh" | "fuel" | "price" | "full";
+
+export type EntryField = "km" | "fuel" | "price";
+export type EntryMode = "dt" | "l" | "none";
 
 export interface WidgetEntry {
   carId: string;
   /** The box the keypad types in. */
-  step: "km" | "fuel";
+  step: EntryField;
   /** Digits typed. */
   km: string;
   /** Digits and at most one comma. */
   fuel: string;
-  /** The fuel in dinars or in liters. */
-  mode: "dt" | "l";
+  /** The fuel in dinars or in liters, or no fuel put in. */
+  mode: EntryMode;
+  /** Price per liter typed ("Modifier"); empty or missing: the known price. */
+  price?: string;
   error: EntryError | null;
   /** Last key press: an entry left alone is dropped after a while. */
   updatedAt: number;
@@ -34,6 +40,7 @@ export interface PendingCheckin {
   odometerKm: number;
   liters?: number;
   amountTnd?: number;
+  priceTnd?: number;
   /** When it was typed (ISO): the server dates the check-in then. */
   at: string;
 }
@@ -46,28 +53,39 @@ const MAX_KM_DIGITS = 7;
 /** Same limits as the server. */
 const MAX_AMOUNT_TND = 5000;
 const MAX_LITERS = 400;
+const PRICE_MIN = 0.3;
+const PRICE_MAX = 10;
 
 export const entryAlive = (e: WidgetEntry | null, now = Date.now()): e is WidgetEntry => !!e && now - e.updatedAt < ENTRY_TTL_MS;
 
 export const startEntry = (carId: string, now = Date.now()): WidgetEntry => ({ carId, step: "km", km: "", fuel: "", mode: "dt", error: null, updatedAt: now });
 
+/** A decimal typed with the keypad: at most `whole` digits before the comma and `decimals` after. */
+function typeDecimal(text: string, key: string, whole: number, decimals: number): string {
+  if (key === "del") return text.slice(0, -1);
+  if (key === ",") return text.includes(",") ? text : (text || "0") + ",";
+  if (!/^\d$/.test(key)) return text;
+  const [w, d] = text.split(",");
+  if (d !== undefined ? d.length >= decimals : (w ?? "").length >= whole) return text;
+  return text === "0" ? key : text + key;
+}
+
 /** A keypad key: "0"-"9", "," or "del". */
 export function pressKey(e: WidgetEntry, key: string, now = Date.now()): WidgetEntry {
   const next = { ...e, error: null, updatedAt: now };
-  if (e.step === "km") {
-    if (key === "del") return { ...next, km: e.km.slice(0, -1) };
-    if (!/^\d$/.test(key) || e.km.length >= MAX_KM_DIGITS) return next;
-    return { ...next, km: e.km === "0" ? key : e.km + key };
-  }
-  if (key === "del") return { ...next, fuel: e.fuel.slice(0, -1) };
-  if (key === ",") return e.fuel.includes(",") ? next : { ...next, fuel: (e.fuel || "0") + "," };
-  if (!/^\d$/.test(key)) return next;
-  const [whole, decimals] = e.fuel.split(",");
-  if (decimals !== undefined ? decimals.length >= 2 : (whole ?? "").length >= 4) return next;
-  return { ...next, fuel: e.fuel === "0" ? key : e.fuel + key };
+  if (e.step === "price") return { ...next, price: typeDecimal(e.price ?? "", key, 2, 3) };
+  if (e.step === "fuel") return { ...next, fuel: typeDecimal(e.fuel, key, 4, 2) };
+  if (key === "del") return { ...next, km: e.km.slice(0, -1) };
+  if (!/^\d$/.test(key) || e.km.length >= MAX_KM_DIGITS) return next;
+  return { ...next, km: e.km === "0" ? key : e.km + key };
 }
 
-export const setMode = (e: WidgetEntry, mode: "dt" | "l", now = Date.now()): WidgetEntry => ({ ...e, mode, error: null, updatedAt: now });
+/** En dinars, en litres, pas de plein. */
+export function setMode(e: WidgetEntry, mode: EntryMode, now = Date.now()): WidgetEntry {
+  // No box left for the keypad: back to the mileage.
+  const step = mode === "none" || (mode === "l" && e.step === "price") ? "km" : e.step;
+  return { ...e, mode, step, error: null, updatedAt: now };
+}
 
 /** Back from the fuel to the mileage. */
 export const backToKm = (e: WidgetEntry, now = Date.now()): WidgetEntry => ({ ...e, step: "km", error: null, updatedAt: now });
@@ -82,8 +100,28 @@ function kmJump(car: WidgetCar, km: number, now: number): boolean {
   return km - floor > Math.max(3000, days * 1500);
 }
 
-/** Touching one of the two boxes (mileage, fuel): the keypad types there. */
-export const selectField = (e: WidgetEntry, field: "km" | "fuel", now = Date.now()): WidgetEntry => ({ ...e, step: field, error: null, updatedAt: now });
+/** Touching a box (mileage, fuel, price per liter): the keypad types there. */
+export function selectField(e: WidgetEntry, field: EntryField, now = Date.now()): WidgetEntry {
+  // Touching the fuel box after "Pas de plein": the owner did put fuel in.
+  const mode = field !== "km" && e.mode === "none" ? "dt" : field === "price" ? "dt" : e.mode;
+  return { ...e, step: field, mode, price: field === "price" ? (e.price ?? "") : e.price, error: null, updatedAt: now };
+}
+
+/** The price per liter used: the one typed, else the known one (null: unknown, undefined: left to the server). */
+export function priceOf(e: WidgetEntry, car: WidgetCar): number | null | undefined {
+  const typed = fuelValue(e.price ?? "");
+  return typed > 0 ? typed : car.priceTnd;
+}
+
+/** The liters a sum in dinars makes, at the price used (null when not known). */
+export function litersOf(e: WidgetEntry, car: WidgetCar): number | null {
+  const value = fuelValue(e.fuel);
+  const price = priceOf(e, car);
+  return e.mode === "dt" && value > 0 && price ? value / price : null;
+}
+
+/** The fuel box is needed: a fuel car, in dinars or liters. */
+export const needsFuel = (e: WidgetEntry, car: WidgetCar) => !car.electric && e.mode !== "none";
 
 function kmError(e: WidgetEntry, car: WidgetCar, now: number): EntryError | null {
   if (!e.km) return "km";
@@ -94,8 +132,8 @@ function kmError(e: WidgetEntry, car: WidgetCar, now: number): EntryError | null
 }
 
 /**
- * The "next" / "save" key. Returns the entry to show (the same with an
- * error, or on the fuel box) or, when done, the check-in to keep.
+ * The "next" / "save" button. Returns the entry to show (the same with an
+ * error, or on the next box) or, when done, the check-in to keep.
  */
 export function submitEntry(
   e: WidgetEntry,
@@ -108,9 +146,19 @@ export function submitEntry(
   // The mileage is checked first, even when the fuel box was typed first.
   const badKm = kmError(e, car, now);
   if (badKm) return fail(badKm, "km");
-  if (e.step === "km" && !car.electric) return { entry: { ...e, step: "fuel", error: null, updatedAt: now }, pending: null };
-  const fuel = car.electric ? 0 : fuelValue(e.fuel);
-  if (fuel > (e.mode === "dt" ? MAX_AMOUNT_TND : MAX_LITERS)) return fail("tooHigh", "fuel");
+  const fuel = needsFuel(e, car) ? fuelValue(e.fuel) : 0;
+  if (needsFuel(e, car)) {
+    // From the mileage, "next" goes to the fuel box.
+    if (fuel <= 0 && e.step === "km") return { entry: { ...e, step: "fuel", error: null, updatedAt: now }, pending: null };
+    if (fuel <= 0) return fail("fuel", "fuel");
+    if (fuel > (e.mode === "dt" ? MAX_AMOUNT_TND : MAX_LITERS)) return fail("tooHigh", "fuel");
+  }
+  const typedPrice = e.mode === "dt" && fuel > 0 && e.price ? fuelValue(e.price) : 0;
+  if (e.mode === "dt" && fuel > 0) {
+    if (e.price && (typedPrice < PRICE_MIN || typedPrice > PRICE_MAX)) return fail("price", "price");
+    // The server knows no price for this car: it must be typed.
+    if (!e.price && car.priceTnd === null) return fail("price", "price");
+  }
   if (pendingCount >= MAX_PENDING) return fail("full");
   const at = new Date(now).toISOString();
   return {
@@ -119,11 +167,14 @@ export function submitEntry(
       id: `${e.carId}@${at}`,
       vehicleId: e.carId,
       odometerKm: km,
-      ...(fuel > 0 ? (e.mode === "dt" ? { amountTnd: fuel } : { liters: fuel }) : {}),
+      ...(fuel > 0 ? (e.mode === "dt" ? { amountTnd: fuel, ...(typedPrice > 0 ? { priceTnd: typedPrice } : {}) } : { liters: fuel }) : {}),
       at,
     },
   };
 }
+
+/** What the "save" button does now: go to the fuel box, or save. */
+export const nextIsFuel = (e: WidgetEntry, car: WidgetCar) => e.step === "km" && needsFuel(e, car) && fuelValue(e.fuel) <= 0;
 
 /**
  * The cars as the widget shows them: with the check-ins still on the
@@ -144,7 +195,16 @@ export function withPending(snap: WidgetSnapshot | null, pending: PendingCheckin
         c.oil && c.oil.kmLeft !== null && driven > 0
           ? { ...c.oil, kmLeft: c.oil.kmLeft - driven, status: c.oil.kmLeft - driven <= 0 ? ("overdue" as const) : c.oil.status }
           : c.oil;
-      return { ...c, mileageKm: km, lastCheckinAt: !c.lastCheckinAt || last > c.lastCheckinAt ? last : c.lastCheckinAt, pending: mine.length, oil };
+      // The price typed is the one to suggest next time.
+      const typedPrice = mine.map((p) => p.priceTnd).filter((p): p is number => !!p).at(-1);
+      return {
+        ...c,
+        mileageKm: km,
+        lastCheckinAt: !c.lastCheckinAt || last > c.lastCheckinAt ? last : c.lastCheckinAt,
+        pending: mine.length,
+        oil,
+        ...(typedPrice ? { priceTnd: typedPrice } : {}),
+      };
     }),
   };
 }

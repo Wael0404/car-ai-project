@@ -1,16 +1,20 @@
 "use no memo";
-import { FlexWidget, TextWidget, type ColorProp } from "react-native-android-widget";
+import type React from "react";
+import { FlexWidget, SvgWidget, TextWidget, type ColorProp } from "react-native-android-widget";
 import { isRTL, t, type TKey } from "@/i18n";
-import { monthName } from "@/lib/format";
-import type { EntryError, WidgetEntry } from "./entry";
+import { monthName, tnd } from "@/lib/format";
+import { litersOf, nextIsFuel, type EntryError, type EntryField, type EntryMode, type WidgetEntry } from "./entry";
+import { iconSvg, type WidgetIcon } from "./icons";
+import { FORM_CHROME, FORM_FUEL_Q, FORM_HEADER, FORM_HELPER, FORM_HINT, FORM_LABEL, FORM_PRICE_LINE, formLayout, type FormLayout } from "./layout";
 import { currentCar, isDue, type WidgetCar, type WidgetSnapshot } from "./snapshot";
 
 /**
  * The phone's home-screen widget "Point de la semaine", game style: the
  * car (switchable), its mileage and consumption, the next oil change,
  * whether this week's check-in is done, and a big button to type the
- * check-in right here. Android widgets cannot hold text fields: the widget
- * shows its own keypad (mileage and fuel on one screen). The check-in
+ * check-in right here: the app's form when the widget is tall enough, else
+ * a compact one. Android widgets cannot hold text fields: the widget shows
+ * its own keypad. The check-in
  * waits on the phone until the app opens and sends it (see ./entry).
  *
  * Only primitives of the widget library here (no React Native views, no hooks).
@@ -34,7 +38,11 @@ type Palette = Record<
   | "doneText"
   | "key"
   | "keyEdge"
-  | "danger",
+  | "danger"
+  | "field"
+  | "fieldBorder"
+  | "seg"
+  | "segBorder",
   ColorProp
 >;
 
@@ -55,6 +63,10 @@ const PALETTE: Record<"light" | "dark", Palette> = {
     key: "#EEF6F5",
     keyEdge: "#C5E3DF",
     danger: "#C42F2F",
+    field: "#FFFFFF",
+    fieldBorder: "#7D8899",
+    seg: "#E3EDF4",
+    segBorder: "#D0DEE8",
   },
   dark: {
     bg: "#152234",
@@ -72,6 +84,10 @@ const PALETTE: Record<"light" | "dark", Palette> = {
     key: "#22344C",
     keyEdge: "#0E1826",
     danger: "#FF6B6B",
+    field: "#0F1A29",
+    fieldBorder: "#5B6B82",
+    seg: "#0F1A29",
+    segBorder: "#22344C",
   },
 };
 
@@ -99,7 +115,7 @@ export function CheckinHomeWidget({
   /** The check-in being typed on the keypad, if any. */
   entry?: WidgetEntry | null;
   theme: "light" | "dark";
-  /** Height of the widget on the home screen (dp), to size the keypad. */
+  /** Height of the widget on the home screen (dp): the whole form or the compact keypad. */
   height?: number;
   /** Width of the widget (dp), to give the two boxes the same width. */
   width?: number;
@@ -107,7 +123,10 @@ export function CheckinHomeWidget({
   const c = PALETTE[theme];
   const align = isRTL() ? "right" : "left";
   const typing = entry ? snap?.cars.find((x) => x.id === entry.carId) : undefined;
-  if (entry && typing) return <Keypad entry={entry} car={typing} c={c} height={height} width={width} />;
+  if (entry && typing) {
+    const fit = formFit(entry, typing, height);
+    return fit ? <Form entry={entry} car={typing} c={c} width={width} L={fit} /> : <Compact entry={entry} car={typing} c={c} height={height} width={width} />;
+  }
 
   const car = currentCar(snap);
   const many = (snap?.cars.length ?? 0) > 1;
@@ -248,28 +267,332 @@ function Button({ text, c, action }: { text: string; c: Palette; action: Action 
   );
 }
 
-/* ------------------------------------ Keypad ------------------------------------ */
+/* ------------------------------ Typing the check-in ------------------------------ */
 
 const ERROR_TEXT: Record<EntryError, TKey> = {
   km: "fuel.phone.errKm",
   kmLower: "fuel.phone.errKmLower",
   tooHigh: "fuel.phone.errTooHigh",
+  fuel: "fuel.phone.errFuel",
+  price: "fuel.phone.errPrice",
   full: "fuel.phone.errFull",
 };
+
+const errorText = (e: WidgetEntry, car: WidgetCar) => (e.error ? t(ERROR_TEXT[e.error], { km: t("unit.km", { n: num(car.mileageKm ?? 0) }) }) : null);
 
 function fuelLabel(fuel: string | null | undefined): string {
   return fuel === "Diesel" ? t("vehicle.fuel.diesel") : fuel === "Essence" ? t("vehicle.fuel.essence") : t("fuel.home.fuelDefault");
 }
 
+/** "2,525": a price per liter as typed. */
+const priceText = (p: number) => num(p, 3);
+
+type FormFit = FormLayout & { canEditPrice: boolean };
+
 /**
- * Typing the check-in on one screen: the mileage box and the fuel box
- * (dinars or liters) side by side, the one touched is typed in with the
- * keypad below. Sized to the widget's height.
+ * The app's check-in form fits in the widget (it was made tall enough):
+ * its sizes. Null: the compact keypad instead.
  */
-function Keypad({ entry, car, c, height, width }: { entry: WidgetEntry; car: WidgetCar; c: Palette; height: number; width: number }) {
+function formFit(entry: WidgetEntry, car: WidgetCar, height: number): FormFit | null {
+  const electric = !!car.electric;
+  const known = typeof car.priceTnd === "number";
+  const dt = !electric && entry.mode === "dt";
+  const priceBox = dt && (entry.price !== undefined || car.priceTnd === null);
+  // Sized for the fullest choice ("En dinars"): the keys keep their size when the choice changes.
+  const ref = formLayout(height, { electric, mode: "dt", priceBox: false, priceLine: known });
+  const L = ref && formLayout(height, { electric, mode: entry.mode, priceBox, priceLine: dt && !priceBox && known });
+  if (!ref || !L) return null;
+  const canEditPrice = formLayout(height, { electric, mode: "dt", priceBox: true, priceLine: false }) !== null;
+  return { ...L, keyH: Math.min(L.keyH, ref.keyH), canEditPrice };
+}
+
+/** One key of the keypad, 3D like the app's buttons. */
+function Key({ k, label, c, height, font, muted, a11y }: { k: string; label: string; c: Palette; height: number; font: number; muted?: boolean; a11y?: string }) {
+  return (
+    <FlexWidget
+      clickAction="KEY"
+      clickActionData={{ k }}
+      accessibilityLabel={a11y ?? label}
+      style={{ flex: 1, height, marginHorizontal: 2, backgroundColor: c.keyEdge, borderRadius: 12, paddingBottom: 3 }}
+    >
+      <FlexWidget style={{ width: "match_parent", height: "match_parent", backgroundColor: c.key, borderRadius: 12, alignItems: "center", justifyContent: "center" }}>
+        <TextWidget text={label} maxLines={1} style={{ fontFamily: FONT, fontSize: font, color: muted ? c.muted : c.text }} />
+      </FlexWidget>
+    </FlexWidget>
+  );
+}
+
+/** Car color dot, name, and ✕ to leave without saving. */
+function FormHeader({ car, c, height, extra = [] }: { car: WidgetCar; c: Palette; height: number; extra?: React.ReactElement[] }) {
+  const align = isRTL() ? "right" : "left";
+  return (
+    <FlexWidget style={{ width: "match_parent", height, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+      {ordered([
+        <FlexWidget key="title" style={{ flex: 1, flexDirection: "row", alignItems: "center" }}>
+          {ordered([
+            <FlexWidget key="dot" style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: carColor(car), borderWidth: 1, borderColor: c.border, marginHorizontal: 5 }} />,
+            <TextWidget key="name" text={car.name} maxLines={1} truncate="END" style={{ fontFamily: FONT, fontSize: 14, color: c.primary, textAlign: align }} />,
+          ])}
+        </FlexWidget>,
+        <FlexWidget key="tools" style={{ flexDirection: "row", alignItems: "center" }}>
+          {ordered([
+            ...extra,
+            <FlexWidget
+              key="x"
+              clickAction="ENTRY_CANCEL"
+              accessibilityLabel={t("common.cancel")}
+              style={{ backgroundColor: c.chip, borderRadius: 12, paddingHorizontal: 9, paddingVertical: 2, marginHorizontal: 2 }}
+            >
+              <TextWidget text="✕" style={{ fontFamily: FONT, fontSize: 13, color: c.primary }} />
+            </FlexWidget>,
+          ])}
+        </FlexWidget>,
+      ])}
+    </FlexWidget>
+  );
+}
+
+/**
+ * The app's "Point de la semaine" form, in the widget: the mileage, the
+ * fuel put in (en dinars, en litres, pas de plein), the price per liter,
+ * and "Enregistrer". The box touched is typed in with the keypad below.
+ */
+function Form({ entry, car, c, width, L }: { entry: WidgetEntry; car: WidgetCar; c: Palette; width: number; L: FormFit }) {
+  const align = isRTL() ? "right" : "left";
+  const error = errorText(entry, car);
+  const dt = entry.mode === "dt";
+  const priceBox = !car.electric && dt && (entry.price !== undefined || car.priceTnd === null);
+  const liters = litersOf(entry, car);
+
+  /** A labelled box like the app's fields: icon, number typed (or a hint), cursor when active. */
+  const field = (f: EntryField, label: string, icon: WidgetIcon, value: string | null, placeholder: string, helper: string | null) => {
+    const active = entry.step === f;
+    const err = active ? error : null;
+    const cursor = active ? <TextWidget key="cursor" text="|" style={{ fontSize: 18, color: c.primary }} /> : null;
+    const text = <TextWidget key="v" text={value ?? placeholder} maxLines={1} truncate="END" style={{ fontSize: 17, color: value ? c.text : c.muted, textAlign: align }} />;
+    return (
+      <FlexWidget key={f} style={{ width: "match_parent", flexDirection: "column" }}>
+        <FlexWidget style={{ width: "match_parent", height: FORM_LABEL, flexDirection: "row", alignItems: "center" }}>
+          <TextWidget
+            text={helper === null && err ? err : label}
+            maxLines={1}
+            truncate="END"
+            style={{ fontFamily: FONT, fontSize: 13, color: helper === null && err ? c.danger : c.text, textAlign: align }}
+          />
+        </FlexWidget>
+        <FlexWidget
+          clickAction="ENTRY_FIELD"
+          clickActionData={{ field: f }}
+          accessibilityLabel={label}
+          style={{
+            width: "match_parent",
+            height: L.boxH,
+            marginTop: 2,
+            backgroundColor: c.field,
+            borderRadius: 14,
+            borderWidth: 2,
+            borderColor: err ? c.danger : active ? c.primary : c.fieldBorder,
+            paddingHorizontal: 12,
+            flexDirection: "row",
+            alignItems: "center",
+          }}
+        >
+          {ordered([
+            <SvgWidget key="icon" svg={iconSvg(icon, active ? (c.primary as string) : (c.muted as string))} style={{ width: 20, height: 20, marginHorizontal: 4 }} />,
+            <FlexWidget key="gap" style={{ width: 6, height: 1 }} />,
+            ...(value ? [text, cursor] : [cursor, text]).filter((x): x is React.ReactElement => !!x),
+          ])}
+        </FlexWidget>
+        {helper !== null ? (
+          <FlexWidget style={{ width: "match_parent", height: FORM_HELPER, marginTop: 2, flexDirection: "row", alignItems: "center" }}>
+            <TextWidget text={err ?? helper} maxLines={1} truncate="END" style={{ fontSize: 12, color: err ? c.danger : c.muted, textAlign: align }} />
+          </FlexWidget>
+        ) : null}
+      </FlexWidget>
+    );
+  };
+
+  const kmField = field(
+    "km",
+    t("fuel.checkin.km"),
+    "speedometer",
+    entry.km ? entry.km : null,
+    car.mileageKm ? String(car.mileageKm) : t("fuel.checkin.kmPlaceholder"),
+    L.kmHelper ? (car.mileageKm ? t("fuel.checkin.kmHelper", { km: t("unit.km", { n: num(car.mileageKm) }) }) : t("fuel.phone.kmHintNone")) : null,
+  );
+
+  /** A short text block (electric car, no fuel put in). */
+  const hint = (key: string, text: string) => (
+    <FlexWidget key={key} style={{ width: "match_parent", height: FORM_HINT, flexDirection: "row", alignItems: "center" }}>
+      <TextWidget text={text} maxLines={2} truncate="END" style={{ fontSize: 12, color: c.muted, textAlign: align }} />
+    </FlexWidget>
+  );
+
+  // The three choices, like the app's segmented control.
+  const inner = Math.max(0, width - FORM_CHROME);
+  const optW = Math.floor((inner - 8) / 3);
+  const withIcons = optW >= 104;
+  const option = (mode: EntryMode, label: string, icon: WidgetIcon) => {
+    const on = entry.mode === mode;
+    return (
+      <FlexWidget
+        key={mode}
+        clickAction="ENTRY_MODE"
+        clickActionData={{ mode }}
+        accessibilityLabel={label}
+        style={{
+          width: optW,
+          height: "match_parent",
+          backgroundColor: on ? c.field : c.seg,
+          borderRadius: 12,
+          borderWidth: 2,
+          borderColor: on ? c.primary : c.seg,
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        {ordered([
+          ...(withIcons ? [<SvgWidget key="i" svg={iconSvg(icon, on ? (c.primary as string) : (c.muted as string))} style={{ width: 16, height: 16, marginHorizontal: 3 }} />] : []),
+          <TextWidget key="t" text={label} maxLines={1} truncate="END" style={{ fontFamily: FONT, fontSize: 12, color: on ? c.primary : c.muted }} />,
+        ])}
+      </FlexWidget>
+    );
+  };
+
+  const fuelBlock = car.electric
+    ? [hint("electric", t("fuel.checkin.electric"))]
+    : [
+        <FlexWidget key="fuelChoice" style={{ width: "match_parent", flexDirection: "column" }}>
+          {L.fuelQ ? (
+            <FlexWidget style={{ width: "match_parent", height: FORM_FUEL_Q, marginBottom: 4, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+              {ordered([
+                <FlexWidget key="q" style={{ flex: 1, flexDirection: "row" }}>
+                  <TextWidget text={t("fuel.checkin.fuelQ")} maxLines={1} truncate="END" style={{ fontFamily: FONT, fontSize: 13, color: c.text, textAlign: align }} />
+                </FlexWidget>,
+                <FlexWidget
+                  key="pill"
+                  style={{ backgroundColor: c.chip, borderRadius: 11, borderWidth: 1, borderColor: c.border, paddingHorizontal: 7, paddingVertical: 1, marginHorizontal: 4, flexDirection: "row", alignItems: "center" }}
+                >
+                  {ordered([
+                    <SvgWidget key="i" svg={iconSvg("waterFill", c.primary as string)} style={{ width: 12, height: 12, marginHorizontal: 2 }} />,
+                    <TextWidget key="t" text={fuelLabel(car.fuel)} style={{ fontFamily: FONT, fontSize: 11, color: c.primary }} />,
+                  ])}
+                </FlexWidget>,
+              ])}
+            </FlexWidget>
+          ) : null}
+          <FlexWidget
+            style={{
+              width: "match_parent",
+              height: L.segH,
+              backgroundColor: c.seg,
+              borderRadius: 14,
+              borderWidth: 1,
+              borderColor: c.segBorder,
+              padding: 2,
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+            }}
+          >
+            {ordered([
+              option("dt", t("fuel.checkin.inDinars"), "cash"),
+              option("l", t("fuel.checkin.inLiters"), "water"),
+              option("none", t("fuel.checkin.none"), "close"),
+            ])}
+          </FlexWidget>
+        </FlexWidget>,
+        entry.mode === "none"
+          ? hint("none", t("fuel.checkin.noneHint"))
+          : field(
+              "fuel",
+              dt ? t("fuel.checkin.amount") : t("fuel.checkin.liters"),
+              dt ? "cash" : "water",
+              entry.fuel ? entry.fuel : null,
+              dt ? t("fuel.checkin.amountPlaceholder") : t("fuel.checkin.litersPlaceholder"),
+              L.amountHelper ? (liters !== null ? t("fuel.checkin.equals", { liters: t("fuel.unit.liters", { n: num(liters, 1) }) }) : t("fuel.checkin.severalFills")) : null,
+            ),
+        ...(priceBox
+          ? [
+              field(
+                "price",
+                t("fuel.checkin.priceLabel"),
+                "tag",
+                entry.price ? entry.price : null,
+                typeof car.priceTnd === "number" ? priceText(car.priceTnd) : "2,525",
+                null,
+              ),
+            ]
+          : L.priceLine && dt && typeof car.priceTnd === "number"
+            ? [
+                <FlexWidget key="price" style={{ width: "match_parent", height: FORM_PRICE_LINE, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+                  {ordered([
+                    <FlexWidget key="p" style={{ flex: 1, flexDirection: "row" }}>
+                      <TextWidget text={t("fuel.checkin.price", { price: tnd(car.priceTnd) })} maxLines={1} style={{ fontSize: 12, color: c.muted, textAlign: align }} />
+                    </FlexWidget>,
+                    L.canEditPrice ? (
+                      <FlexWidget key="edit" clickAction="ENTRY_FIELD" clickActionData={{ field: "price" }} style={{ paddingHorizontal: 6, paddingVertical: 1 }}>
+                        <TextWidget text={t("fuel.checkin.priceEdit")} style={{ fontFamily: FONT, fontSize: 12, color: c.primary }} />
+                      </FlexWidget>
+                    ) : (
+                      <FlexWidget key="edit" style={{ width: 1, height: 1 }} />
+                    ),
+                  ])}
+                </FlexWidget>,
+              ]
+            : []),
+      ];
+
+  const keyFont = L.keyH >= 36 ? 19 : 16;
+  const onKm = entry.step === "km";
+  const save = nextIsFuel(entry, car);
+
+  return (
+    <FlexWidget
+      style={{ height: "match_parent", width: "match_parent", backgroundColor: c.bg, borderRadius: 24, borderWidth: 2, borderColor: c.border, padding: 12, flexDirection: "column", justifyContent: "space-between" }}
+    >
+      <FormHeader car={car} c={c} height={FORM_HEADER} />
+      {kmField}
+      {fuelBlock}
+      <FlexWidget style={{ width: "match_parent", flexDirection: "column" }}>
+        <FlexWidget style={{ width: "match_parent", flexDirection: "row", marginBottom: 4 }}>
+          {["1", "2", "3", "4", "5", "6"].map((d) => (
+            <Key key={d} k={d} label={d} c={c} height={L.keyH} font={keyFont} />
+          ))}
+        </FlexWidget>
+        <FlexWidget style={{ width: "match_parent", flexDirection: "row" }}>
+          {["7", "8", "9", "0"].map((d) => (
+            <Key key={d} k={d} label={d} c={c} height={L.keyH} font={keyFont} />
+          ))}
+          <Key k="," label="," c={c} height={L.keyH} font={keyFont} muted={onKm} />
+          <Key k="del" label="⌫" c={c} height={L.keyH} font={keyFont} a11y={t("fuel.phone.delA11y")} />
+        </FlexWidget>
+      </FlexWidget>
+      <FlexWidget clickAction="ENTRY_OK" style={{ width: "match_parent", height: L.saveH, backgroundColor: c.primaryEdge, borderRadius: 18, paddingBottom: 4 }}>
+        <FlexWidget
+          style={{ width: "match_parent", height: "match_parent", backgroundColor: c.primary, borderRadius: 18, flexDirection: "row", alignItems: "center", justifyContent: "center" }}
+        >
+          {save
+            ? [<TextWidget key="t" text={`${t("fuel.phone.nextStep")} ›`} style={{ fontFamily: FONT, fontSize: 16, color: c.onPrimary }} />]
+            : ordered([
+                <SvgWidget key="i" svg={iconSvg("check", c.onPrimary as string, c.primary as string)} style={{ width: 20, height: 20, marginHorizontal: 6 }} />,
+                <TextWidget key="t" text={t("fuel.checkin.save")} style={{ fontFamily: FONT, fontSize: 16, color: c.onPrimary }} />,
+              ])}
+        </FlexWidget>
+      </FlexWidget>
+    </FlexWidget>
+  );
+}
+
+/**
+ * The same check-in on a small widget: the mileage box and the fuel box
+ * (or the price per liter) side by side, the one touched is typed in with
+ * the keypad below. Sized to the widget's height.
+ */
+function Compact({ entry, car, c, height, width }: { entry: WidgetEntry; car: WidgetCar; c: Palette; height: number; width: number }) {
   const align = isRTL() ? "right" : "left";
   const onKm = entry.step === "km";
-  const last = !onKm || car.electric;
 
   // Header 22, the two boxes, two rows of keys, paddings and gaps.
   const h = height > 0 ? height : 180;
@@ -279,22 +602,25 @@ function Keypad({ entry, car, c, height, width }: { entry: WidgetEntry; car: Wid
   const boxH = h >= 150 ? 42 : 34;
   const keyH = Math.max(22, Math.min(46, Math.floor((h - 20 - 22 - boxH - 18) / 2)));
   const keyFont = keyH >= 34 ? 19 : 15;
-  const unit = entry.mode === "dt" ? t("fuel.phone.dt") : t("fuel.phone.l");
-  const error = entry.error ? t(ERROR_TEXT[entry.error], { km: t("unit.km", { n: num(car.mileageKm ?? 0) }) }) : null;
+  const unit = entry.mode === "l" ? t("fuel.phone.l") : t("fuel.phone.dt");
+  const error = errorText(entry, car);
 
-  const chip = (key: string, text: string, action: Action, selected: boolean, a11y?: string) => (
-    <FlexWidget
-      key={key}
-      {...action}
-      accessibilityLabel={a11y}
-      style={{ backgroundColor: selected ? c.primary : c.chip, borderRadius: 12, paddingHorizontal: 9, paddingVertical: 2, marginHorizontal: 2 }}
-    >
-      <TextWidget text={text} style={{ fontFamily: FONT, fontSize: 13, color: selected ? c.onPrimary : c.primary }} />
-    </FlexWidget>
-  );
+  const chip = (key: string, text: string, mode: EntryMode) => {
+    const selected = entry.mode === mode;
+    return (
+      <FlexWidget
+        key={key}
+        clickAction="ENTRY_MODE"
+        clickActionData={{ mode }}
+        style={{ backgroundColor: selected ? c.primary : c.chip, borderRadius: 12, paddingHorizontal: 8, paddingVertical: 2, marginHorizontal: 2 }}
+      >
+        <TextWidget text={text} style={{ fontFamily: FONT, fontSize: 13, color: selected ? c.onPrimary : c.primary }} />
+      </FlexWidget>
+    );
+  };
 
   /** One of the two boxes: its label (or the error), and the number typed (or a hint). */
-  const box = (field: "km" | "fuel", label: string, value: string | null, hint: string) => {
+  const box = (field: EntryField, label: string, value: string | null, hint: string) => {
     const active = entry.step === field;
     const err = active ? error : null;
     return (
@@ -310,7 +636,7 @@ function Keypad({ entry, car, c, height, width }: { entry: WidgetEntry; car: Wid
           backgroundColor: c.chip,
           borderRadius: 12,
           borderWidth: 2,
-          borderColor: active ? c.primary : c.chip,
+          borderColor: err ? c.danger : active ? c.primary : c.chip,
           paddingHorizontal: 8,
           flexDirection: "column",
           justifyContent: "center",
@@ -335,63 +661,48 @@ function Keypad({ entry, car, c, height, width }: { entry: WidgetEntry; car: Wid
   );
   const fuelBox = car.electric
     ? null
-    : box("fuel", `${fuelLabel(car.fuel)} (${unit})`, entry.fuel ? `${entry.fuel} ${unit}` : null, t("fuel.phone.fuelHint"));
+    : entry.step === "price"
+      ? box("price", t("fuel.checkin.priceLabel"), entry.price ? `${entry.price} ${t("fuel.phone.dt")}` : null, typeof car.priceTnd === "number" ? priceText(car.priceTnd) : "2,525")
+      : entry.mode === "none"
+        ? box("fuel", fuelLabel(car.fuel), null, t("fuel.checkin.none"))
+        : box(
+            "fuel",
+            `${fuelLabel(car.fuel)} (${unit})`,
+            entry.fuel ? `${entry.fuel} ${unit}` : null,
+            entry.mode === "l" ? t("fuel.checkin.litersPlaceholder") : t("fuel.checkin.amountPlaceholder"),
+          );
 
-  const key = (k: string, label: string, opts: { flex?: number; primary?: boolean; muted?: boolean; a11y?: string; action?: Action } = {}) => (
-    <FlexWidget
-      key={k}
-      {...(opts.action ?? { clickAction: "KEY", clickActionData: { k } })}
-      accessibilityLabel={opts.a11y ?? label}
-      style={{ flex: opts.flex ?? 1, height: keyH, marginHorizontal: 2, backgroundColor: opts.primary ? c.primaryEdge : c.keyEdge, borderRadius: 12, paddingBottom: 3 }}
-    >
-      <FlexWidget
-        style={{ width: "match_parent", height: "match_parent", backgroundColor: opts.primary ? c.primary : c.key, borderRadius: 12, alignItems: "center", justifyContent: "center" }}
-      >
-        <TextWidget
-          text={label}
-          maxLines={1}
-          style={{ fontFamily: FONT, fontSize: opts.primary ? Math.min(keyFont, 15) : keyFont, color: opts.primary ? c.onPrimary : opts.muted ? c.muted : c.text }}
-        />
-      </FlexWidget>
-    </FlexWidget>
-  );
+  const okLabel = nextIsFuel(entry, car) ? `${t("fuel.phone.nextStep")} ›` : `✓ ${t("fuel.phone.save")}`;
 
   return (
     <FlexWidget
       style={{ height: "match_parent", width: "match_parent", backgroundColor: c.bg, borderRadius: 24, borderWidth: 2, borderColor: c.border, padding: 10, flexDirection: "column", justifyContent: "space-between" }}
     >
-      <FlexWidget style={{ width: "match_parent", height: 22, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        {ordered([
-          <FlexWidget key="title" style={{ flex: 1, flexDirection: "row", alignItems: "center" }}>
-            {ordered([
-              <FlexWidget key="dot" style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: carColor(car), borderWidth: 1, borderColor: c.border, marginHorizontal: 5 }} />,
-              <TextWidget key="name" text={car.name} maxLines={1} truncate="END" style={{ fontFamily: FONT, fontSize: 14, color: c.primary, textAlign: align }} />,
-            ])}
-          </FlexWidget>,
-          <FlexWidget key="tools" style={{ flexDirection: "row", alignItems: "center" }}>
-            {ordered([
-              ...(car.electric
-                ? []
-                : [
-                    chip("dt", t("fuel.phone.dt"), { clickAction: "ENTRY_MODE", clickActionData: { mode: "dt" } }, entry.mode === "dt"),
-                    chip("l", t("fuel.phone.l"), { clickAction: "ENTRY_MODE", clickActionData: { mode: "l" } }, entry.mode === "l"),
-                  ]),
-              chip("x", "✕", { clickAction: "ENTRY_CANCEL" }, false, t("common.cancel")),
-            ])}
-          </FlexWidget>,
-        ])}
-      </FlexWidget>
+      <FormHeader
+        car={car}
+        c={c}
+        height={22}
+        extra={car.electric ? [] : [chip("dt", t("fuel.phone.dt"), "dt"), chip("l", t("fuel.phone.l"), "l"), chip("none", t("fuel.phone.none"), "none")]}
+      />
 
       <FlexWidget style={{ width: "match_parent", flexDirection: "row" }}>{ordered(fuelBox ? [kmBox, fuelBox] : [kmBox])}</FlexWidget>
 
       <FlexWidget style={{ width: "match_parent", flexDirection: "row" }}>
-        {["1", "2", "3", "4", "5", "6"].map((d) => key(d, d))}
-        {key("del", "⌫", { a11y: t("fuel.phone.delA11y") })}
+        {["1", "2", "3", "4", "5", "6"].map((d) => (
+          <Key key={d} k={d} label={d} c={c} height={keyH} font={keyFont} />
+        ))}
+        <Key k="del" label="⌫" c={c} height={keyH} font={keyFont} a11y={t("fuel.phone.delA11y")} />
       </FlexWidget>
       <FlexWidget style={{ width: "match_parent", flexDirection: "row" }}>
-        {["7", "8", "9", "0"].map((d) => key(d, d))}
-        {key(",", ",", { muted: onKm })}
-        {key("ok", last ? `✓ ${t("fuel.phone.save")}` : `${t("fuel.phone.nextStep")} ›`, { flex: 2, primary: true, action: { clickAction: "ENTRY_OK" } })}
+        {["7", "8", "9", "0"].map((d) => (
+          <Key key={d} k={d} label={d} c={c} height={keyH} font={keyFont} />
+        ))}
+        <Key k="," label="," c={c} height={keyH} font={keyFont} muted={onKm} />
+        <FlexWidget clickAction="ENTRY_OK" accessibilityLabel={okLabel} style={{ flex: 2, height: keyH, marginHorizontal: 2, backgroundColor: c.primaryEdge, borderRadius: 12, paddingBottom: 3 }}>
+          <FlexWidget style={{ width: "match_parent", height: "match_parent", backgroundColor: c.primary, borderRadius: 12, alignItems: "center", justifyContent: "center" }}>
+            <TextWidget text={okLabel} maxLines={1} style={{ fontFamily: FONT, fontSize: Math.min(keyFont, 15), color: c.onPrimary }} />
+          </FlexWidget>
+        </FlexWidget>
       </FlexWidget>
     </FlexWidget>
   );

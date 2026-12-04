@@ -52,15 +52,17 @@ async function handle(props: WidgetTaskHandlerProps) {
     case "KEY":
       if (entry) {
         const k = String(data.k ?? "");
-        // Erasing an empty fuel goes back to the mileage.
-        entry = k === "del" && entry.step === "fuel" && !entry.fuel ? backToKm(entry) : pressKey(entry, k);
+        // Erasing an empty box goes back to the one before.
+        if (k === "del" && entry.step === "fuel" && !entry.fuel) entry = backToKm(entry);
+        else if (k === "del" && entry.step === "price" && !entry.price) entry = selectField(entry, "fuel");
+        else entry = pressKey(entry, k);
       }
       break;
     case "ENTRY_MODE":
-      if (entry) entry = setMode(entry, data.mode === "l" ? "l" : "dt");
+      if (entry) entry = setMode(entry, data.mode === "l" ? "l" : data.mode === "none" ? "none" : "dt");
       break;
     case "ENTRY_FIELD":
-      if (entry) entry = selectField(entry, data.field === "fuel" ? "fuel" : "km");
+      if (entry) entry = selectField(entry, data.field === "fuel" ? "fuel" : data.field === "price" ? "price" : "km");
       break;
     case "ENTRY_CANCEL":
       entry = null;

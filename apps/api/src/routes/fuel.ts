@@ -193,7 +193,7 @@ export async function fuelRoutes(app: FastifyInstance) {
       include: {
         spec: true,
         maintenanceRecords: true,
-        fuelEntries: { orderBy: [{ odometerKm: "desc" }, { createdAt: "desc" }], take: 12, select: { createdAt: true, odometerKm: true, liters: true } },
+        fuelEntries: { orderBy: [{ odometerKm: "desc" }, { createdAt: "desc" }], take: 12, select: { createdAt: true, odometerKm: true, liters: true, priceTnd: true } },
       },
       orderBy: { createdAt: "asc" },
     });
@@ -218,6 +218,8 @@ export async function fuelRoutes(app: FastifyInstance) {
           avgL100: consumption.avgL100,
           verdict: consumption.avgL100 !== null && norm ? judge(consumption.avgL100, norm) : null,
           oil: nextOilChange(v, plans.get(planKey(v) ?? ""), fuel),
+          /** Price per liter to suggest (phone widget): the last one typed, else the pump price. */
+          priceTnd: v.fuelEntries.find((e) => e.priceTnd !== null)?.priceTnd ?? (fuel ? (PUMP_PRICE_TND[fuel] ?? null) : null),
         };
       }),
     );

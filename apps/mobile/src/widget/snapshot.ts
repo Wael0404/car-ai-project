@@ -29,6 +29,8 @@ export interface WidgetCar {
   electric?: boolean;
   /** The next oil change. */
   oil?: NextOil | null;
+  /** Price per liter to suggest (the last one typed, else the pump price); null: unknown. */
+  priceTnd?: number | null;
   /** Check-ins typed on the widget, waiting for the app (added when drawn). */
   pending?: number;
 }

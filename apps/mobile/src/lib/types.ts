@@ -312,6 +312,8 @@ export interface CheckinStatus {
   verdict: ConsumptionVerdict | null;
   /** The next oil change (phone widget); null when unknown. */
   oil?: NextOil | null;
+  /** Price per liter to suggest (phone widget); null when unknown. */
+  priceTnd?: number | null;
 }
 
 /** When the next oil change is due: the day (by time or at the usual pace) and the mileage. */
