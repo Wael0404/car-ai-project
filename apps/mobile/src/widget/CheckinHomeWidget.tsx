@@ -3,19 +3,19 @@ import type React from "react";
 import { FlexWidget, SvgWidget, TextWidget, type ColorProp } from "react-native-android-widget";
 import { isRTL, t, type TKey } from "@/i18n";
 import { monthName, tnd } from "@/lib/format";
-import { litersOf, nextIsFuel, type EntryError, type EntryField, type EntryMode, type WidgetEntry } from "./entry";
+import { litersOf, nextIsFuel, shownEntry, type EntryError, type EntryField, type EntryMode, type WidgetEntry } from "./entry";
 import { iconSvg, type WidgetIcon } from "./icons";
-import { FORM_CHROME, FORM_FUEL_Q, FORM_HEADER, FORM_HELPER, FORM_HINT, FORM_LABEL, FORM_PRICE_LINE, formLayout, type FormLayout } from "./layout";
+import { FORM_CHROME, FORM_FUEL_Q, FORM_HEADER, FORM_HELPER, FORM_HINT, FORM_LABEL, FORM_OIL, FORM_PRICE_LINE, formLayout, type FormLayout } from "./layout";
 import { currentCar, isDue, type WidgetCar, type WidgetSnapshot } from "./snapshot";
 
 /**
- * The phone's home-screen widget "Point de la semaine", game style: the
- * car (switchable), its mileage and consumption, the next oil change,
- * whether this week's check-in is done, and a big button to type the
- * check-in right here: the app's form when the widget is tall enough, else
- * a compact one. Android widgets cannot hold text fields: the widget shows
- * its own keypad. The check-in
- * waits on the phone until the app opens and sends it (see ./entry).
+ * The phone's home-screen widget "Point de la semaine", game style. It
+ * opens on the app's check-in form, typed right here: the mileage, the
+ * fuel put in, the price per liter, with the next oil change and whether
+ * this week's check-in is done. A compact form when the widget is small.
+ * Android widgets cannot hold text fields: the widget shows its own keypad.
+ * Once saved, the car's summary (mileage, consumption, oil change) shows
+ * until the app opens and sends the check-in (see ./entry).
  *
  * Only primitives of the widget library here (no React Native views, no hooks).
  */
@@ -122,14 +122,22 @@ export function CheckinHomeWidget({
 }) {
   const c = PALETTE[theme];
   const align = isRTL() ? "right" : "left";
-  const typing = entry ? snap?.cars.find((x) => x.id === entry.carId) : undefined;
-  if (entry && typing) {
-    const fit = formFit(entry, typing, height);
-    return fit ? <Form entry={entry} car={typing} c={c} width={width} L={fit} /> : <Compact entry={entry} car={typing} c={c} height={height} width={width} />;
+  const many = (snap?.cars.length ?? 0) > 1;
+  // The form: the check-in being typed, or an empty one.
+  const shown = shownEntry(snap, entry);
+  const typing = shown ? snap?.cars.find((x) => x.id === shown.carId) : undefined;
+  if (shown && typing) {
+    // ✕ only once something was typed (or the form was opened from the summary).
+    const head = { many, cancel: entry !== null };
+    const fit = formFit(shown, typing, height);
+    return fit ? (
+      <Form entry={shown} car={typing} c={c} width={width} L={fit} head={head} />
+    ) : (
+      <Compact entry={shown} car={typing} c={c} height={height} width={width} head={head} />
+    );
   }
 
   const car = currentCar(snap);
-  const many = (snap?.cars.length ?? 0) > 1;
 
   const title = (
     <TextWidget key="title" text={`⛽ ${t("fuel.home.title")}`} style={{ fontFamily: FONT, fontSize: 15, color: c.primary, textAlign: align }} />
@@ -159,7 +167,6 @@ export function CheckinHomeWidget({
     );
   }
 
-  const due = isDue(car) && !car.pending;
   const stats = [car.mileageKm !== null ? t("unit.km", { n: num(car.mileageKm) }) : null, car.avgL100 !== null ? t("fuel.unit.l100", { n: num(car.avgL100, 1) }) : null]
     .filter(Boolean)
     .join("  ·  ");
@@ -178,12 +185,7 @@ export function CheckinHomeWidget({
               <TextWidget key="name" text={car.name} maxLines={1} truncate="END" style={{ fontFamily: FONT_XB, fontSize: 17, color: c.text, textAlign: align }} />,
             ])}
           </FlexWidget>,
-          <FlexWidget key="status" style={{ backgroundColor: due ? c.todoBg : c.doneBg, borderRadius: 12, paddingHorizontal: 8, paddingVertical: 2 }}>
-            <TextWidget
-              text={car.pending ? t("fuel.phone.saved") : due ? t("fuel.phone.todo") : t("fuel.phone.done")}
-              style={{ fontFamily: FONT, fontSize: 12, color: due ? c.todoText : c.doneText }}
-            />
-          </FlexWidget>,
+          <StatusChip key="status" car={car} c={c} />,
         ])}
       </FlexWidget>
 
@@ -202,7 +204,7 @@ export function CheckinHomeWidget({
         ])}
       </FlexWidget>
 
-      {car.oil ? <OilLine car={car} theme={theme} /> : null}
+      <OilLine car={car} c={c} />
 
       {car.pending ? (
         // Typed here, waiting for the app: opening it sends the check-in.
@@ -228,10 +230,10 @@ function shortDate(iso: string): string {
   return `${d.getDate()} ${monthName(d.getMonth())}${year}`;
 }
 
-/** The next oil change: its day and the kilometers left, or late. Opens the car in the app. */
-function OilLine({ car, theme }: { car: WidgetCar; theme: "light" | "dark" }) {
-  const c = PALETTE[theme];
-  const oil = car.oil!;
+/** The next oil change, as one line: its day and the kilometers left, or late. Null when not known. */
+function oilText(car: WidgetCar): { text: string; late: boolean; soon: boolean } | null {
+  const oil = car.oil;
+  if (!oil) return null;
   const late = oil.status === "overdue" || (oil.kmLeft !== null && oil.kmLeft <= 0);
   const kmLeft = oil.kmLeft !== null ? t("unit.km", { n: num(Math.abs(oil.kmLeft)) }) : null;
   const text = late
@@ -241,14 +243,37 @@ function OilLine({ car, theme }: { car: WidgetCar; theme: "light" | "dark" }) {
       : kmLeft
         ? t("fuel.phone.oilOnlyKm", { km: kmLeft })
         : null;
-  if (!text) return null;
+  return text ? { text, late, soon: oil.status === "soon" } : null;
+}
+
+/** The next oil change line. Opens the car in the app. */
+function OilLine({ car, c, height, size = 13 }: { car: WidgetCar; c: Palette; height?: number; size?: number }) {
+  const oil = oilText(car);
+  if (!oil) return null;
   return (
-    <FlexWidget clickAction="OPEN_URI" clickActionData={{ uri: `robicar://vehicle/${encodeURIComponent(car.id)}` }} style={{ width: "match_parent", flexDirection: "row" }}>
+    <FlexWidget
+      clickAction="OPEN_URI"
+      clickActionData={{ uri: `robicar://vehicle/${encodeURIComponent(car.id)}` }}
+      style={{ width: "match_parent", ...(height ? { height } : {}), flexDirection: "row", alignItems: "center" }}
+    >
       <TextWidget
-        text={text}
+        text={oil.text}
         maxLines={1}
         truncate="END"
-        style={{ fontFamily: FONT, fontSize: 13, color: late ? c.danger : oil.status === "soon" ? c.todoText : c.text, textAlign: isRTL() ? "right" : "left" }}
+        style={{ fontFamily: FONT, fontSize: size, color: oil.late ? c.danger : oil.soon ? c.todoText : c.text, textAlign: isRTL() ? "right" : "left" }}
+      />
+    </FlexWidget>
+  );
+}
+
+/** "À faire", "Fait ✓" or "Enregistré ✓": this week's check-in. */
+function StatusChip({ car, c }: { car: WidgetCar; c: Palette }) {
+  const due = isDue(car) && !car.pending;
+  return (
+    <FlexWidget style={{ backgroundColor: due ? c.todoBg : c.doneBg, borderRadius: 12, paddingHorizontal: 8, paddingVertical: 2, marginHorizontal: 2 }}>
+      <TextWidget
+        text={car.pending ? t("fuel.phone.saved") : due ? t("fuel.phone.todo") : t("fuel.phone.done")}
+        style={{ fontFamily: FONT, fontSize: 12, color: due ? c.todoText : c.doneText }}
       />
     </FlexWidget>
   );
@@ -298,11 +323,12 @@ function formFit(entry: WidgetEntry, car: WidgetCar, height: number): FormFit | 
   const known = typeof car.priceTnd === "number";
   const dt = !electric && entry.mode === "dt";
   const priceBox = dt && (entry.price !== undefined || car.priceTnd === null);
+  const oil = oilText(car) !== null;
   // Sized for the fullest choice ("En dinars"): the keys keep their size when the choice changes.
-  const ref = formLayout(height, { electric, mode: "dt", priceBox: false, priceLine: known });
-  const L = ref && formLayout(height, { electric, mode: entry.mode, priceBox, priceLine: dt && !priceBox && known });
+  const ref = formLayout(height, { electric, mode: "dt", priceBox: false, priceLine: known, oil });
+  const L = ref && formLayout(height, { electric, mode: entry.mode, priceBox, priceLine: dt && !priceBox && known, oil });
   if (!ref || !L) return null;
-  const canEditPrice = formLayout(height, { electric, mode: "dt", priceBox: true, priceLine: false }) !== null;
+  const canEditPrice = formLayout(height, { electric, mode: "dt", priceBox: true, priceLine: false, oil }) !== null;
   return { ...L, keyH: Math.min(L.keyH, ref.keyH), canEditPrice };
 }
 
@@ -322,9 +348,22 @@ function Key({ k, label, c, height, font, muted, a11y }: { k: string; label: str
   );
 }
 
-/** Car color dot, name, and ✕ to leave without saving. */
-function FormHeader({ car, c, height, extra = [] }: { car: WidgetCar; c: Palette; height: number; extra?: React.ReactElement[] }) {
+/** The form's header: more than one car, and ✕ to clear what was typed. */
+type Head = { many: boolean; cancel: boolean };
+
+/** Car color dot and name, then the extra chips, ⇄ (next car) and ✕ (clear what was typed). */
+function FormHeader({ car, c, height, head, extra = [] }: { car: WidgetCar; c: Palette; height: number; head: Head; extra?: React.ReactElement[] }) {
   const align = isRTL() ? "right" : "left";
+  const tool = (key: string, text: string, action: string, a11y: string) => (
+    <FlexWidget
+      key={key}
+      clickAction={action}
+      accessibilityLabel={a11y}
+      style={{ backgroundColor: c.chip, borderRadius: 12, paddingHorizontal: 9, paddingVertical: 2, marginHorizontal: 2 }}
+    >
+      <TextWidget text={text} style={{ fontFamily: FONT, fontSize: 13, color: c.primary }} />
+    </FlexWidget>
+  );
   return (
     <FlexWidget style={{ width: "match_parent", height, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
       {ordered([
@@ -337,16 +376,69 @@ function FormHeader({ car, c, height, extra = [] }: { car: WidgetCar; c: Palette
         <FlexWidget key="tools" style={{ flexDirection: "row", alignItems: "center" }}>
           {ordered([
             ...extra,
-            <FlexWidget
-              key="x"
-              clickAction="ENTRY_CANCEL"
-              accessibilityLabel={t("common.cancel")}
-              style={{ backgroundColor: c.chip, borderRadius: 12, paddingHorizontal: 9, paddingVertical: 2, marginHorizontal: 2 }}
-            >
-              <TextWidget text="✕" style={{ fontFamily: FONT, fontSize: 13, color: c.primary }} />
-            </FlexWidget>,
+            ...(head.many ? [tool("next", "⇄", "NEXT_CAR", t("fuel.phone.next"))] : []),
+            ...(head.cancel ? [tool("x", "✕", "ENTRY_CANCEL", t("common.cancel"))] : []),
           ])}
         </FlexWidget>,
+      ])}
+    </FlexWidget>
+  );
+}
+
+/**
+ * En dinars / En litres / Pas de plein, like the app's segmented control.
+ * `inner`: the width inside the widget's border and padding (dp).
+ */
+function Segmented({ entry, c, inner, height }: { entry: WidgetEntry; c: Palette; inner: number; height: number }) {
+  // Three equal options ("flex" would size them by their text); width unknown: flex.
+  const optW = inner > 8 ? Math.floor((inner - 8) / 3) : null;
+  const withIcons = (optW ?? 0) >= 104;
+  const option = (mode: EntryMode, label: string, icon: WidgetIcon) => {
+    const on = entry.mode === mode;
+    return (
+      <FlexWidget
+        key={mode}
+        clickAction="ENTRY_MODE"
+        clickActionData={{ mode }}
+        accessibilityLabel={label}
+        style={{
+          ...(optW ? { width: optW } : { flex: 1 }),
+          height: "match_parent",
+          backgroundColor: on ? c.field : c.seg,
+          borderRadius: 12,
+          borderWidth: 2,
+          borderColor: on ? c.primary : c.seg,
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        {ordered([
+          ...(withIcons ? [<SvgWidget key="i" svg={iconSvg(icon, on ? (c.primary as string) : (c.muted as string))} style={{ width: 16, height: 16, marginHorizontal: 3 }} />] : []),
+          <TextWidget key="t" text={label} maxLines={1} truncate="END" style={{ fontFamily: FONT, fontSize: 12, color: on ? c.primary : c.muted }} />,
+        ])}
+      </FlexWidget>
+    );
+  };
+  return (
+    <FlexWidget
+      style={{
+        width: "match_parent",
+        height,
+        backgroundColor: c.seg,
+        borderRadius: 14,
+        borderWidth: 1,
+        borderColor: c.segBorder,
+        padding: 2,
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "space-between",
+      }}
+    >
+      {ordered([
+        option("dt", t("fuel.checkin.inDinars"), "cash"),
+        option("l", t("fuel.checkin.inLiters"), "water"),
+        option("none", t("fuel.checkin.none"), "close"),
       ])}
     </FlexWidget>
   );
@@ -357,7 +449,7 @@ function FormHeader({ car, c, height, extra = [] }: { car: WidgetCar; c: Palette
  * fuel put in (en dinars, en litres, pas de plein), the price per liter,
  * and "Enregistrer". The box touched is typed in with the keypad below.
  */
-function Form({ entry, car, c, width, L }: { entry: WidgetEntry; car: WidgetCar; c: Palette; width: number; L: FormFit }) {
+function Form({ entry, car, c, width, L, head }: { entry: WidgetEntry; car: WidgetCar; c: Palette; width: number; L: FormFit; head: Head }) {
   const align = isRTL() ? "right" : "left";
   const error = errorText(entry, car);
   const dt = entry.mode === "dt";
@@ -428,38 +520,6 @@ function Form({ entry, car, c, width, L }: { entry: WidgetEntry; car: WidgetCar;
     </FlexWidget>
   );
 
-  // The three choices, like the app's segmented control.
-  const inner = Math.max(0, width - FORM_CHROME);
-  const optW = Math.floor((inner - 8) / 3);
-  const withIcons = optW >= 104;
-  const option = (mode: EntryMode, label: string, icon: WidgetIcon) => {
-    const on = entry.mode === mode;
-    return (
-      <FlexWidget
-        key={mode}
-        clickAction="ENTRY_MODE"
-        clickActionData={{ mode }}
-        accessibilityLabel={label}
-        style={{
-          width: optW,
-          height: "match_parent",
-          backgroundColor: on ? c.field : c.seg,
-          borderRadius: 12,
-          borderWidth: 2,
-          borderColor: on ? c.primary : c.seg,
-          flexDirection: "row",
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-      >
-        {ordered([
-          ...(withIcons ? [<SvgWidget key="i" svg={iconSvg(icon, on ? (c.primary as string) : (c.muted as string))} style={{ width: 16, height: 16, marginHorizontal: 3 }} />] : []),
-          <TextWidget key="t" text={label} maxLines={1} truncate="END" style={{ fontFamily: FONT, fontSize: 12, color: on ? c.primary : c.muted }} />,
-        ])}
-      </FlexWidget>
-    );
-  };
-
   const fuelBlock = car.electric
     ? [hint("electric", t("fuel.checkin.electric"))]
     : [
@@ -482,26 +542,7 @@ function Form({ entry, car, c, width, L }: { entry: WidgetEntry; car: WidgetCar;
               ])}
             </FlexWidget>
           ) : null}
-          <FlexWidget
-            style={{
-              width: "match_parent",
-              height: L.segH,
-              backgroundColor: c.seg,
-              borderRadius: 14,
-              borderWidth: 1,
-              borderColor: c.segBorder,
-              padding: 2,
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "space-between",
-            }}
-          >
-            {ordered([
-              option("dt", t("fuel.checkin.inDinars"), "cash"),
-              option("l", t("fuel.checkin.inLiters"), "water"),
-              option("none", t("fuel.checkin.none"), "close"),
-            ])}
-          </FlexWidget>
+          <Segmented entry={entry} c={c} inner={Math.max(0, width - FORM_CHROME)} height={L.segH} />
         </FlexWidget>,
         entry.mode === "none"
           ? hint("none", t("fuel.checkin.noneHint"))
@@ -552,7 +593,8 @@ function Form({ entry, car, c, width, L }: { entry: WidgetEntry; car: WidgetCar;
     <FlexWidget
       style={{ height: "match_parent", width: "match_parent", backgroundColor: c.bg, borderRadius: 24, borderWidth: 2, borderColor: c.border, padding: 12, flexDirection: "column", justifyContent: "space-between" }}
     >
-      <FormHeader car={car} c={c} height={FORM_HEADER} />
+      <FormHeader car={car} c={c} height={FORM_HEADER} head={head} extra={[<StatusChip key="status" car={car} c={c} />]} />
+      {L.oil ? <OilLine car={car} c={c} height={FORM_OIL} size={12} /> : null}
       {kmField}
       {fuelBlock}
       <FlexWidget style={{ width: "match_parent", flexDirection: "column" }}>
@@ -588,9 +630,10 @@ function Form({ entry, car, c, width, L }: { entry: WidgetEntry; car: WidgetCar;
 /**
  * The same check-in on a small widget: the mileage box and the fuel box
  * (or the price per liter) side by side, the one touched is typed in with
- * the keypad below. Sized to the widget's height.
+ * the keypad below. Sized to the widget's height: the three choices (en
+ * dinars...) as in the app when there is room, else as chips in the header.
  */
-function Compact({ entry, car, c, height, width }: { entry: WidgetEntry; car: WidgetCar; c: Palette; height: number; width: number }) {
+function Compact({ entry, car, c, height, width, head }: { entry: WidgetEntry; car: WidgetCar; c: Palette; height: number; width: number; head: Head }) {
   const align = isRTL() ? "right" : "left";
   const onKm = entry.step === "km";
 
@@ -600,7 +643,10 @@ function Compact({ entry, car, c, height, width }: { entry: WidgetEntry; car: Wi
   // the border and padding, less their margins.
   const boxW = width > 0 ? Math.floor((width - 24 - 8) / (car.electric ? 1 : 2)) : null;
   const boxH = h >= 150 ? 42 : 34;
-  const keyH = Math.max(22, Math.min(46, Math.floor((h - 20 - 22 - boxH - 18) / 2)));
+  const SEG_H = 30;
+  // The segmented choice only when the keys stay big enough.
+  const seg = !car.electric && h - (20 + 22 + boxH + 18 + 6 + SEG_H) >= 2 * 36;
+  const keyH = Math.max(22, Math.min(46, Math.floor((h - 20 - 22 - boxH - 18 - (seg ? 6 + SEG_H : 0)) / 2)));
   const keyFont = keyH >= 34 ? 19 : 15;
   const unit = entry.mode === "l" ? t("fuel.phone.l") : t("fuel.phone.dt");
   const error = errorText(entry, car);
@@ -682,10 +728,17 @@ function Compact({ entry, car, c, height, width }: { entry: WidgetEntry; car: Wi
         car={car}
         c={c}
         height={22}
-        extra={car.electric ? [] : [chip("dt", t("fuel.phone.dt"), "dt"), chip("l", t("fuel.phone.l"), "l"), chip("none", t("fuel.phone.none"), "none")]}
+        head={head}
+        extra={
+          car.electric || seg
+            ? [<StatusChip key="status" car={car} c={c} />]
+            : [chip("dt", t("fuel.phone.dt"), "dt"), chip("l", t("fuel.phone.l"), "l"), chip("none", t("fuel.phone.none"), "none")]
+        }
       />
 
       <FlexWidget style={{ width: "match_parent", flexDirection: "row" }}>{ordered(fuelBox ? [kmBox, fuelBox] : [kmBox])}</FlexWidget>
+
+      {seg ? <Segmented entry={entry} c={c} inner={Math.max(0, width - 24)} height={SEG_H} /> : null}
 
       <FlexWidget style={{ width: "match_parent", flexDirection: "row" }}>
         {["1", "2", "3", "4", "5", "6"].map((d) => (

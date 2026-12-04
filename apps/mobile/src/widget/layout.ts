@@ -11,6 +11,8 @@ export interface FormLayout {
   segH: number;
   keyH: number;
   saveH: number;
+  /** "🛢️ Vidange : 12 janvier · dans 3 550 km" under the car's name. */
+  oil: boolean;
   /** "Dernier relevé : 150 000 km" under the mileage. */
   kmHelper: boolean;
   /** "Carburant mis depuis le dernier point" above the three choices. */
@@ -29,19 +31,20 @@ export const FORM_HELPER = 18;
 export const FORM_FUEL_Q = 22;
 export const FORM_HINT = 36;
 export const FORM_PRICE_LINE = 20;
+export const FORM_OIL = 18;
 const KEY_MIN = 30;
 const KEY_MAX = 46;
 
 export function formLayout(
   height: number,
-  f: { electric: boolean; mode: EntryMode; priceBox: boolean; priceLine: boolean },
+  f: { electric: boolean; mode: EntryMode; priceBox: boolean; priceLine: boolean; oil: boolean },
 ): FormLayout | null {
   const inner = height - FORM_CHROME;
   const amountBox = !f.electric && f.mode !== "none";
-  const L: FormLayout = { boxH: 38, segH: 30, keyH: KEY_MIN, saveH: 40, kmHelper: false, fuelQ: false, amountHelper: false, priceLine: false };
+  const L: FormLayout = { boxH: 38, segH: 30, keyH: KEY_MIN, saveH: 40, oil: false, kmHelper: false, fuelQ: false, amountHelper: false, priceLine: false };
 
   const total = () => {
-    let h = FORM_HEADER;
+    let h = FORM_HEADER + (L.oil ? FORM_GAP + FORM_OIL : 0);
     h += FORM_GAP + FORM_LABEL + 2 + L.boxH + (L.kmHelper ? 2 + FORM_HELPER : 0);
     if (f.electric) h += FORM_GAP + FORM_HINT;
     else {
@@ -56,10 +59,12 @@ export function formLayout(
   };
 
   if (height <= 0 || total() > inner) return null;
-  const tryAdd = (k: "kmHelper" | "fuelQ" | "amountHelper" | "priceLine") => {
+  const tryAdd = (k: "oil" | "kmHelper" | "fuelQ" | "amountHelper" | "priceLine") => {
     L[k] = true;
     if (total() > inner) L[k] = false;
   };
+  // The next oil change first: the one thing the form does not show otherwise.
+  if (f.oil) tryAdd("oil");
   tryAdd("kmHelper");
   if (!f.electric) tryAdd("fuelQ");
   if (amountBox) tryAdd("amountHelper");

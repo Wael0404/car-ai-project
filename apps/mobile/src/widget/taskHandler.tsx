@@ -1,7 +1,7 @@
 import * as SecureStore from "expo-secure-store";
 import type { WidgetTaskHandlerProps } from "react-native-android-widget";
 import { setCurrentLang } from "@/i18n";
-import { backToKm, entryAlive, pressKey, selectField, setMode, startEntry, submitEntry, withPending, type WidgetEntry } from "./entry";
+import { backToKm, entryAlive, pressKey, selectField, setMode, shownEntry, startEntry, submitEntry, withPending, type WidgetEntry } from "./entry";
 import { addPending, currentCar, loadEntry, loadPending, loadSnapshot, nextCar, saveEntry, saveSnapshot } from "./snapshot";
 import { widgetViews } from "./views";
 
@@ -20,7 +20,8 @@ let langReadAt = 0;
 /**
  * Runs when Android asks for the widget (added, periodic update, resized)
  * or when one of its buttons is tapped, even with the app closed: next
- * car, and typing the check-in on its keypad.
+ * car, and typing the check-in on its keypad. The widget opens on the
+ * form: the first key types in the empty check-in it shows.
  */
 async function handle(props: WidgetTaskHandlerProps) {
   if (props.widgetAction === "WIDGET_DELETED") return;
@@ -36,6 +37,8 @@ async function handle(props: WidgetTaskHandlerProps) {
   const pending = await loadPending();
   const stored = await loadEntry();
   let entry: WidgetEntry | null = entryAlive(stored) ? stored : null;
+  // What the widget shows: the check-in typed, or the empty form.
+  const shown = shownEntry(withPending(snap, pending), entry);
 
   switch (click) {
     case "NEXT_CAR":
@@ -43,6 +46,8 @@ async function handle(props: WidgetTaskHandlerProps) {
         snap = nextCar(snap);
         await saveSnapshot(snap);
       }
+      // The other car's form starts empty.
+      entry = null;
       break;
     case "ENTRY_START": {
       const carId = typeof data.carId === "string" ? data.carId : currentCar(snap)?.id;
@@ -50,30 +55,30 @@ async function handle(props: WidgetTaskHandlerProps) {
       break;
     }
     case "KEY":
-      if (entry) {
+      if (shown) {
         const k = String(data.k ?? "");
         // Erasing an empty box goes back to the one before.
-        if (k === "del" && entry.step === "fuel" && !entry.fuel) entry = backToKm(entry);
-        else if (k === "del" && entry.step === "price" && !entry.price) entry = selectField(entry, "fuel");
-        else entry = pressKey(entry, k);
+        if (k === "del" && shown.step === "fuel" && !shown.fuel) entry = backToKm(shown);
+        else if (k === "del" && shown.step === "price" && !shown.price) entry = selectField(shown, "fuel");
+        else entry = pressKey(shown, k);
       }
       break;
     case "ENTRY_MODE":
-      if (entry) entry = setMode(entry, data.mode === "l" ? "l" : data.mode === "none" ? "none" : "dt");
+      if (shown) entry = setMode(shown, data.mode === "l" ? "l" : data.mode === "none" ? "none" : "dt");
       break;
     case "ENTRY_FIELD":
-      if (entry) entry = selectField(entry, data.field === "fuel" ? "fuel" : data.field === "price" ? "price" : "km");
+      if (shown) entry = selectField(shown, data.field === "fuel" ? "fuel" : data.field === "price" ? "price" : "km");
       break;
     case "ENTRY_CANCEL":
       entry = null;
       break;
     case "ENTRY_OK": {
-      const car = entry ? withPending(snap, pending)?.cars.find((c) => c.id === entry!.carId) : undefined;
-      if (!entry || !car) {
+      const car = shown ? withPending(snap, pending)?.cars.find((c) => c.id === shown.carId) : undefined;
+      if (!shown || !car) {
         entry = null;
         break;
       }
-      const result = submitEntry(entry, car, pending.length);
+      const result = submitEntry(shown, car, pending.length);
       if (!result.pending) {
         entry = result.entry;
       } else if (await addPending(result.pending)) {
@@ -85,7 +90,7 @@ async function handle(props: WidgetTaskHandlerProps) {
           await saveSnapshot(snap);
         }
       } else {
-        entry = { ...entry, error: "full" };
+        entry = { ...shown, error: "full" };
       }
       break;
     }

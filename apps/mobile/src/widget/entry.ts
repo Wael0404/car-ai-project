@@ -1,12 +1,13 @@
-import type { WidgetCar, WidgetSnapshot } from "./snapshot";
+import { currentCar, type WidgetCar, type WidgetSnapshot } from "./snapshot";
 
 /**
  * Typing the weekly check-in on the phone's home-screen widget, like the
  * app's "Point de la semaine" form: the mileage, the fuel put in (in
  * dinars, in liters, or none) and the price per liter. Android widgets
  * cannot hold text fields, so the widget shows its own keypad: it types in
- * the box touched. The check-in is kept on the phone (pending) and the app
- * sends it the next time it opens.
+ * the box touched. The widget opens on the form (see shownEntry). The
+ * check-in is kept on the phone (pending) and the app sends it the next
+ * time it opens.
  *
  * Pure functions only: the widget's task handler stores the results.
  */
@@ -45,8 +46,8 @@ export interface PendingCheckin {
   at: string;
 }
 
-/** An entry left alone this long is dropped: the widget shows the car again. */
-export const ENTRY_TTL_MS = 15 * 60_000;
+/** An entry left alone this long is dropped: the widget shows an empty form again. */
+export const ENTRY_TTL_MS = 12 * 3_600_000;
 /** At most this many check-ins wait on the phone (the storage is small). */
 export const MAX_PENDING = 8;
 const MAX_KM_DIGITS = 7;
@@ -59,6 +60,20 @@ const PRICE_MAX = 10;
 export const entryAlive = (e: WidgetEntry | null, now = Date.now()): e is WidgetEntry => !!e && now - e.updatedAt < ENTRY_TTL_MS;
 
 export const startEntry = (carId: string, now = Date.now()): WidgetEntry => ({ carId, step: "km", km: "", fuel: "", mode: "dt", error: null, updatedAt: now });
+
+/**
+ * The check-in the widget shows: the one being typed, else an empty one
+ * for the car shown, so the widget opens on the form like the app. None
+ * when that car's last check-in still waits on the phone: the widget then
+ * shows it saved ("Saisir le point" types another one).
+ *
+ * `snap` is the one drawn, with the check-ins waiting (see withPending).
+ */
+export function shownEntry(snap: WidgetSnapshot | null, entry: WidgetEntry | null, now = Date.now()): WidgetEntry | null {
+  if (entry) return entry;
+  const car = currentCar(snap);
+  return car && !car.pending ? startEntry(car.id, now) : null;
+}
 
 /** A decimal typed with the keypad: at most `whole` digits before the comma and `decimals` after. */
 function typeDecimal(text: string, key: string, whole: number, decimals: number): string {
