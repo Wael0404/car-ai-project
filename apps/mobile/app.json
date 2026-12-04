@@ -3,6 +3,12 @@
     "name": "RobiCar",
     "slug": "car-ai",
     "version": "1.0.0",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/9f508abc-d4ba-46d4-a12c-00b917a5c982"
+    },
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
