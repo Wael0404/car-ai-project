@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyBaseLogger } from "fastify";
 import { z } from "zod";
 import { fuelNormFor, type NormCar } from "../agent/fuelNormAgent.js";
 import type { VehicleProfile } from "../agent/schema.js";
+import { checkinDate } from "../lib/checkinDate.js";
 import { computeConsumption, estimateNorm, judge, PUMP_PRICE_TND, saneNorm, type Norm } from "../lib/consumption.js";
 import { prisma } from "../lib/db.js";
 import { vehicleFuel, type Fuel } from "../lib/fuel.js";
@@ -20,6 +21,11 @@ const CheckinBody = z
     /** ...or what it cost (TND), turned into liters with the price per liter. */
     amountTnd: z.number().min(0).max(5000).optional(),
     priceTnd: z.number().min(0.3).max(10).optional(),
+    /**
+     * When the owner typed it, if earlier than now: the phone's home-screen
+     * widget keeps check-ins on the phone and the app sends them later.
+     */
+    recordedAt: z.iso.datetime().optional(),
   })
   .refine((b) => b.liters === undefined || b.amountTnd === undefined, { message: "Litres ou montant, pas les deux." });
 
@@ -202,13 +208,20 @@ export async function fuelRoutes(app: FastifyInstance) {
     if (!v) return reply.code(404).send({ error: "Véhicule introuvable." });
     const fuel = fuelOf(v);
 
+    // Sent again after a lost answer (same reading, same typing date): already saved.
+    if (body.recordedAt) {
+      const same = await prisma.fuelEntry.findFirst({ where: { vehicleId: id, odometerKm: body.odometerKm, createdAt: new Date(body.recordedAt) } });
+      if (same) return reply.code(200).send(await summary(v, req.log));
+    }
+
     const last = await prisma.fuelEntry.findFirst({ where: { vehicleId: id }, orderBy: [{ odometerKm: "desc" }, { createdAt: "desc" }] });
+    const at = checkinDate(body.recordedAt, last?.createdAt ?? null);
     const floor = Math.max(last?.odometerKm ?? 0, v.mileageKm ?? 0);
     if (body.odometerKm < floor) {
       return reply.code(400).send({ error: `Le kilométrage ne peut pas baisser : le dernier relevé est ${floor.toLocaleString("fr-FR")} km.`, code: "KM_LOWER", lastKm: floor });
     }
     if (last) {
-      const days = Math.max(1, (Date.now() - last.createdAt.getTime()) / 86_400_000);
+      const days = Math.max(1, (at.getTime() - last.createdAt.getTime()) / 86_400_000);
       if (body.odometerKm - last.odometerKm > Math.max(3000, days * 1500)) {
         return reply.code(400).send({ error: "Ce kilométrage paraît trop élevé depuis le dernier relevé. Vérifiez le compteur.", code: "KM_JUMP" });
       }
@@ -217,7 +230,9 @@ export async function fuelRoutes(app: FastifyInstance) {
     let liters = body.liters ?? 0;
     let priceTnd: number | null = null;
     if (body.amountTnd !== undefined && body.amountTnd > 0) {
-      priceTnd = body.priceTnd ?? (fuel ? (PUMP_PRICE_TND[fuel] ?? null) : null);
+      // Not typed (phone widget): the last price typed, else the pump price.
+      const lastPrice = body.priceTnd ? null : await prisma.fuelEntry.findFirst({ where: { vehicleId: id, priceTnd: { not: null } }, orderBy: { createdAt: "desc" } });
+      priceTnd = body.priceTnd ?? lastPrice?.priceTnd ?? (fuel ? (PUMP_PRICE_TND[fuel] ?? null) : null);
       if (priceTnd === null) return reply.code(400).send({ error: "Indiquez le prix du litre.", code: "NEED_PRICE" });
       liters = body.amountTnd / priceTnd;
     } else if (body.priceTnd !== undefined) {
@@ -232,6 +247,7 @@ export async function fuelRoutes(app: FastifyInstance) {
         amountTnd: body.amountTnd !== undefined && body.amountTnd > 0 ? body.amountTnd : null,
         priceTnd,
         fuel: fuel ?? "Inconnu",
+        createdAt: at,
       },
     });
     if (v.mileageKm === null || body.odometerKm > v.mileageKm) {

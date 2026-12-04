@@ -275,6 +275,8 @@ export interface CheckinInput {
   liters?: number;
   amountTnd?: number;
   priceTnd?: number;
+  /** When it was typed (ISO), for a check-in sent later (phone widget). */
+  recordedAt?: string;
 }
 
 /** What the owner types on their listing (all optional; "" clears the phone). */

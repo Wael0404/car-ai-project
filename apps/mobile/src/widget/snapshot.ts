@@ -1,5 +1,6 @@
 import * as SecureStore from "expo-secure-store";
 import type { ConsumptionVerdict } from "@/lib/types";
+import type { PendingCheckin, WidgetEntry } from "./entry";
 
 /**
  * What the phone's home-screen widget shows, saved by the app each time
@@ -9,6 +10,8 @@ import type { ConsumptionVerdict } from "@/lib/types";
 
 export const WIDGET_NAME = "Checkin";
 const KEY = "carai.phoneWidget.v1";
+const ENTRY_KEY = "carai.phoneWidget.entry.v1";
+const PENDING_KEY = "carai.phoneWidget.pending.v1";
 /** Same rule as the server: the check-in is due again after 6 days. */
 const DUE_AFTER_MS = 6 * 86_400_000;
 
@@ -20,6 +23,12 @@ export interface WidgetCar {
   lastCheckinAt: string | null;
   avgL100: number | null;
   verdict: ConsumptionVerdict | null;
+  /** "Essence", "Diesel"... (null: unknown). */
+  fuel?: string | null;
+  /** Electric: only the mileage is typed. */
+  electric?: boolean;
+  /** Check-ins typed on the widget, waiting for the app (added when drawn). */
+  pending?: number;
 }
 
 export interface WidgetSnapshot {
@@ -59,4 +68,66 @@ export function nextCar(s: WidgetSnapshot): WidgetSnapshot {
   if (!current || s.cars.length < 2) return s;
   const i = s.cars.findIndex((c) => c.id === current.id);
   return { ...s, carId: s.cars[(i + 1) % s.cars.length]!.id };
+}
+
+/* --------------------- Typing on the widget (see ./entry) --------------------- */
+
+// The entry being typed, kept in memory between key presses (the widget's
+// code stays loaded) and on the phone in case it is not.
+let entryMemo: WidgetEntry | null | undefined;
+
+export async function loadEntry(): Promise<WidgetEntry | null> {
+  if (entryMemo !== undefined) return entryMemo;
+  try {
+    const raw = await SecureStore.getItemAsync(ENTRY_KEY);
+    entryMemo = raw ? (JSON.parse(raw) as WidgetEntry) : null;
+  } catch {
+    entryMemo = null;
+  }
+  return entryMemo;
+}
+
+export async function saveEntry(e: WidgetEntry | null): Promise<void> {
+  entryMemo = e;
+  try {
+    if (e) await SecureStore.setItemAsync(ENTRY_KEY, JSON.stringify(e));
+    else await SecureStore.deleteItemAsync(ENTRY_KEY);
+  } catch {
+    // Kept in memory only.
+  }
+}
+
+/** Check-ins typed on the widget and not sent yet, oldest first. */
+export async function loadPending(): Promise<PendingCheckin[]> {
+  try {
+    const raw = await SecureStore.getItemAsync(PENDING_KEY);
+    return raw ? (JSON.parse(raw) as PendingCheckin[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+async function savePending(list: PendingCheckin[]): Promise<void> {
+  if (list.length === 0) await SecureStore.deleteItemAsync(PENDING_KEY);
+  else await SecureStore.setItemAsync(PENDING_KEY, JSON.stringify(list));
+}
+
+/** Keeps a check-in typed on the widget. False if it could not be stored. */
+export async function addPending(p: PendingCheckin): Promise<boolean> {
+  try {
+    await savePending([...(await loadPending()), p]);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Forgets check-ins the app sent (or the server refused), read again just before. */
+export async function removePending(ids: string[]): Promise<void> {
+  if (ids.length === 0) return;
+  try {
+    await savePending((await loadPending()).filter((p) => !ids.includes(p.id)));
+  } catch {
+    // Sent again next time: the server recognizes it (same reading, same date).
+  }
 }

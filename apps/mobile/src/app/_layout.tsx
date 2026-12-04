@@ -28,6 +28,7 @@ import { ApiError } from "@/lib/api";
 import { AuthProvider } from "@/lib/auth";
 import { useReminderLinks } from "@/lib/reminders";
 import { gameFont, useColorMode, useTheme } from "@/lib/theme";
+import { useWidgetCheckinSync } from "@/widget/native";
 
 function AppStack() {
   const t = useTheme();
@@ -35,6 +36,8 @@ function AppStack() {
   const { isRTL } = useLanguage();
   // The weekly notification opens "Point de la semaine".
   useReminderLinks();
+  // Check-ins typed on the phone widget are sent when the app opens.
+  useWidgetCheckinSync();
   return (
     <>
       <StatusBar style={mode === "dark" ? "light" : "dark"} />
