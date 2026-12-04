@@ -50,10 +50,14 @@ sudo netfilter-persistent save
 
 ## 4. Nom de domaine
 
-Ajoute chez ton registrar un enregistrement **A** `api.tondomaine.tn` → l'IP du serveur.
+Le domaine gratuit **`robicar.duckdns.org`** est déjà créé (compte DuckDNS
+connecté avec Google). Il pointe pour l'instant sur `127.0.0.1` : sur
+https://www.duckdns.org, remplace « current ip » par l'IP publique du serveur
+Oracle, puis clique **update ip**. Ne partage jamais le *token* affiché sur la page.
 
-Sans domaine pour commencer : https://www.duckdns.org (gratuit) → crée
-`tonnom.duckdns.org` et mets-y l'IP du serveur.
+Plus tard, avec un vrai domaine (ex. `robicar.tn`) : enregistrement **A**
+`api.robicar.tn` → l'IP du serveur, puis change `API_DOMAIN` dans `.env` et
+`EXPO_PUBLIC_API_URL` dans `apps/mobile/eas.json`.
 
 ## 5. Se connecter au serveur
 

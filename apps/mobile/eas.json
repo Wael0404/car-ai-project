@@ -22,6 +22,7 @@
         "buildType": "app-bundle"
       },
       "env": {
+        "EXPO_PUBLIC_API_URL": "https://robicar.duckdns.org/v1",
         "EXPO_PUBLIC_ADMOB_REWARDED_ANDROID": "ca-app-pub-6717122692673160/1423108208"
       }
     }
