@@ -4,6 +4,7 @@ import jwt from "@fastify/jwt";
 import rateLimit from "@fastify/rate-limit";
 import fastifyStatic from "@fastify/static";
 import Fastify, { type FastifyReply, type FastifyRequest } from "fastify";
+import { createRequire } from "node:module";
 import { ZodError } from "zod";
 import { config, isProd } from "./config.js";
 import { prisma } from "./lib/db.js";
@@ -30,12 +31,23 @@ declare module "fastify" {
   }
 }
 
+/** pino-pretty is a dev dependency: the Docker image has no copy, even in development mode. */
+const prettyLogs = (() => {
+  if (isProd) return false;
+  try {
+    createRequire(import.meta.url).resolve("pino-pretty");
+    return true;
+  } catch {
+    return false;
+  }
+})();
+
 export async function buildApp() {
   const app = Fastify({
     logger: {
       level: isProd ? "info" : "debug",
       redact: ["req.headers.authorization", "body.refreshToken", "body.code"],
-      ...(isProd ? {} : { transport: { target: "pino-pretty" } }),
+      ...(prettyLogs ? { transport: { target: "pino-pretty" } } : {}),
     },
     trustProxy: true, // behind a load balancer in production
     bodyLimit: 16 * 1024,

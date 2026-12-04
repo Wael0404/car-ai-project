@@ -1,7 +1,31 @@
-# Local development services. Production: deploy/docker-compose.yml.
+# Local services. Production on a real server: deploy/docker-compose.yml.
+#
+#   docker compose up -d                      database + Redis (development)
+#   docker compose --profile server up -d     + API, worker and ngrok tunnel:
+#                                               this PC serves the app at
+#                                               https://<PUBLIC_DOMAIN>/v1
+#
+# The server profile needs NGROK_AUTHTOKEN in a .env file next to this one
+# (never committed). Everything restarts on its own when Docker Desktop starts.
+
+x-api: &api
+  build: ./apps/api
+  image: robicar-api
+  restart: unless-stopped
+  env_file: ./apps/api/.env
+  environment: &api-env
+    PORT: "3000"
+    DATABASE_URL: postgresql://carai:carai@postgres:5432/carai?schema=public
+    REDIS_URL: redis://redis:6379
+    MODELS_SERVE_LOCAL: "true"
+    MODELS_CDN_URL: https://${PUBLIC_DOMAIN:-motion-footpath-juncture.ngrok-free.dev}/models
+  volumes:
+    - ./apps/api/models:/app/models
+
 services:
   postgres:
     image: postgres:17-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_USER: carai
       POSTGRES_PASSWORD: carai
@@ -17,11 +41,60 @@ services:
 
   redis:
     image: redis:7-alpine
+    restart: unless-stopped
     command: ["redis-server", "--appendonly", "yes"]
     ports:
       - "6379:6379"
     volumes:
       - redisdata:/data
+
+  migrate:
+    profiles: ["server"]
+    build:
+      context: ./apps/api
+      target: migrate
+    env_file: ./apps/api/.env
+    environment: *api-env
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    <<: *api
+    profiles: ["server"]
+    ports:
+      - "3100:3000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_started
+
+  worker:
+    <<: *api
+    profiles: ["server"]
+    command: ["node", "dist/worker.js"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_started
+
+  # Public HTTPS address of the API (free ngrok dev domain).
+  tunnel:
+    image: ngrok/ngrok:latest
+    profiles: ["server"]
+    restart: unless-stopped
+    command:
+      - http
+      - api:3000
+      - --url=https://${PUBLIC_DOMAIN:-motion-footpath-juncture.ngrok-free.dev}
+      - --log=stdout
+    environment:
+      NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN:-}
+    depends_on:
+      - api
 
 volumes:
   pgdata:

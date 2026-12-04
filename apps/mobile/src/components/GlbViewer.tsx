@@ -48,6 +48,9 @@ export function GlbViewer({ url, height, onError }: { url: string; height: numbe
         cacheEnabled
         cacheMode="LOAD_CACHE_ELSE_NETWORK"
         setSupportMultipleWindows={false}
+        // Not a browser user agent: free ngrok tunnels answer browsers with a
+        // warning page instead of the model file.
+        userAgent="RobiCar-App"
         style={styles.webview}
         // Only our page, the model file and the viewer library may load.
         onShouldStartLoadWithRequest={(req) =>
