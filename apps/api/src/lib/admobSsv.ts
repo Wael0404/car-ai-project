@@ -14,6 +14,7 @@ import { config } from "../config.js";
  */
 
 export interface SsvReward {
+  /** Empty for the test call AdMob sends when the callback URL is verified (no viewer). */
   userId: string;
   transactionId: string;
   adUnit: string;
@@ -74,11 +75,10 @@ export async function verifySsv(rawQuery: string, loadKeys: KeyLoader = loadGoog
   const ok = verify("sha256", Buffer.from(message, "utf8"), { key, dsaEncoding: "der" }, base64UrlDecode(signature));
   if (!ok) return null;
 
-  const userId = params.get("user_id");
   const transactionId = params.get("transaction_id");
-  if (!userId || !transactionId) return null;
+  if (!transactionId) return null;
   return {
-    userId,
+    userId: params.get("user_id") ?? "",
     transactionId,
     adUnit: params.get("ad_unit") ?? "",
     rewardAmount: Number(params.get("reward_amount") ?? 0),

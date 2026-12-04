@@ -44,8 +44,13 @@ describe("verifySsv", () => {
     expect(await verifySsv("", keys)).toBeNull();
   });
 
-  it("refuses a valid signature without user or transaction id", async () => {
+  it("accepts AdMob's verification call (valid signature, no user) with an empty user", async () => {
     const noUser = "ad_network=1&ad_unit=2&reward_amount=1&reward_item=jeton&timestamp=1&transaction_id=abc";
-    expect(await verifySsv(callback(noUser), keys)).toBeNull();
+    expect((await verifySsv(callback(noUser), keys))?.userId).toBe("");
+  });
+
+  it("refuses a valid signature without transaction id", async () => {
+    const noTransaction = "ad_network=1&ad_unit=2&reward_amount=1&reward_item=jeton&timestamp=1&user_id=u1";
+    expect(await verifySsv(callback(noTransaction), keys)).toBeNull();
   });
 });
