@@ -2,7 +2,7 @@
   "expo": {
     "name": "RobiCar",
     "slug": "car-ai",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "runtimeVersion": {
       "policy": "appVersion"
     },
@@ -76,6 +76,18 @@
               "resizeMode": "horizontal|vertical",
               "previewImage": "./assets/widget-preview/checkin.png",
               "updatePeriodMillis": 21600000
+            },
+            {
+              "name": "Clock",
+              "label": "Horloge RobiCar",
+              "description": "L’heure, la date et la semaine de votre voiture",
+              "minWidth": "250dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "previewImage": "./assets/widget-preview/clock.png",
+              "updatePeriodMillis": 1800000
             }
           ]
         }

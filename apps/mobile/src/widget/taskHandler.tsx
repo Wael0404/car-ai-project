@@ -96,7 +96,7 @@ async function handle(props: WidgetTaskHandlerProps) {
     }
   }
 
-  props.renderWidget(widgetViews({ snap: withPending(snap, pending), entry }, props.widgetInfo.height, props.widgetInfo.width));
+  props.renderWidget(widgetViews({ snap: withPending(snap, pending), entry }, props.widgetInfo.height, props.widgetInfo.width, props.widgetInfo.widgetName));
   if (entry !== stored) await saveEntry(entry);
 }
 

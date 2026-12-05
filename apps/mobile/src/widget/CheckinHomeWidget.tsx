@@ -231,7 +231,7 @@ function shortDate(iso: string): string {
 }
 
 /** The next oil change, as one line: its day and the kilometers left, or late. Null when not known. */
-function oilText(car: WidgetCar): { text: string; late: boolean; soon: boolean } | null {
+export function oilText(car: WidgetCar): { text: string; late: boolean; soon: boolean } | null {
   const oil = car.oil;
   if (!oil) return null;
   const late = oil.status === "overdue" || (oil.kmLeft !== null && oil.kmLeft <= 0);

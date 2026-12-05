@@ -10,7 +10,7 @@ import { vehicleTitle } from "@/lib/format";
 import type { CheckinStatus, Vehicle } from "@/lib/types";
 import { invalidateCar } from "@/lib/vehicles";
 import type { PendingCheckin } from "./entry";
-import { loadPending, loadSnapshot, removePending, saveSnapshot, WIDGET_NAME, type WidgetSnapshot } from "./snapshot";
+import { CLOCK_WIDGET_NAME, loadPending, loadSnapshot, removePending, saveSnapshot, WIDGET_NAME, type WidgetSnapshot } from "./snapshot";
 
 /**
  * The phone's home-screen widget, from inside the app. Its native part is
@@ -28,11 +28,13 @@ async function refreshPhoneWidget() {
   // Drawing needs the widget library: loaded only here, in the installed app.
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { loadWidgetState, widgetViews } = require("./views") as typeof import("./views");
-  await widgetLib().requestWidgetUpdate({
-    widgetName: WIDGET_NAME,
-    renderWidget: async (info) => widgetViews(await loadWidgetState(), info.height, info.width),
-    widgetNotFound: () => {},
-  });
+  for (const widgetName of [WIDGET_NAME, CLOCK_WIDGET_NAME]) {
+    await widgetLib().requestWidgetUpdate({
+      widgetName,
+      renderWidget: async (info) => widgetViews(await loadWidgetState(), info.height, info.width, widgetName),
+      widgetNotFound: () => {},
+    });
+  }
 }
 
 /** Saves what the widget shows and redraws the widgets already on the home screen. */

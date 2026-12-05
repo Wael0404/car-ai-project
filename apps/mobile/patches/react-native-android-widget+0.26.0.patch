@@ -1,0 +1,428 @@
+diff --git a/node_modules/react-native-android-widget/android/src/main/java/com/reactnativeandroidwidget/RNWidget.java b/node_modules/react-native-android-widget/android/src/main/java/com/reactnativeandroidwidget/RNWidget.java
+index a68fef1..74c3f95 100644
+--- a/node_modules/react-native-android-widget/android/src/main/java/com/reactnativeandroidwidget/RNWidget.java
++++ b/node_modules/react-native-android-widget/android/src/main/java/com/reactnativeandroidwidget/RNWidget.java
+@@ -12,6 +12,7 @@ import android.os.Build;
+ import android.os.Bundle;
+ import android.util.Base64;
+ import android.util.TypedValue;
++import android.view.Gravity;
+ import android.view.View;
+ import android.view.ViewGroup;
+ import android.widget.RemoteViews;
+@@ -24,6 +25,7 @@ import com.facebook.react.bridge.ReadableMap;
+ import com.facebook.react.bridge.WritableArray;
+ import com.facebook.react.bridge.WritableMap;
+ import com.reactnativeandroidwidget.builder.ClickableView;
++import com.reactnativeandroidwidget.builder.ClockView;
+ import com.reactnativeandroidwidget.builder.CollectionView;
+ import com.reactnativeandroidwidget.builder.CollectionViewItem;
+ import com.reactnativeandroidwidget.builder.WidgetFactory;
+@@ -83,6 +85,7 @@ public class RNWidget {
+ 
+         List<List<String>> lightImageNames = new ArrayList<>();
+         List<List<String>> darkImageNames = new ArrayList<>();
++        WidgetWithViews darkClocks = widgetWithViews;
+         if (dark != null) {
+             WidgetWithViews darkWidgetWithViews = WidgetFactory.buildWidgetFromRoot(
+                 appContext,
+@@ -91,6 +94,7 @@ public class RNWidget {
+                 RNWidgetUtil.getWidgetHeight(appContext, widgetId)
+             );
+ 
++            darkClocks = darkWidgetWithViews;
+             Bitmap darkBitmap = drawViewToBitmap(darkWidgetWithViews.getRootView());
+             Uri darkBitmapUri = saveBitmapToDisk(widgetId, "dark", darkBitmap);
+             remoteWidgetView.setImageViewUri(R.id.rn_widget_image_dark, darkBitmapUri);
+@@ -117,6 +121,8 @@ public class RNWidget {
+             addClickableAreas(widgetId, remoteWidgetView, widgetWithViews);
+         }
+         addCollectionViews(widgetId, remoteWidgetView, widgetWithViews, lightImageNames, darkImageNames);
++        addClocks(remoteWidgetView, R.id.rn_widget_clock_container_light, widgetWithViews);
++        addClocks(remoteWidgetView, R.id.rn_widget_clock_container_dark, darkClocks);
+ 
+         AppWidgetManager.getInstance(appContext)
+             .updateAppWidget(widgetId, remoteWidgetView);
+@@ -155,6 +161,43 @@ public class RNWidget {
+         return RNWidgetImageProvider.getImageUri(appContext, fileName);
+     }
+ 
++    /** Live TextClocks over the image, where the TextWidgets with a "clock" prop left their place empty. */
++    private void addClocks(RemoteViews widgetView, int containerId, WidgetWithViews widgetWithViews) {
++        widgetView.removeAllViews(containerId);
++        ViewGroup rootView = (ViewGroup) widgetWithViews.getRootView();
++        for (ClockView clock : widgetWithViews.getClockViews()) {
++            View clockWidget = clock.getView();
++            Rect bounds = new Rect();
++            clockWidget.getDrawingRect(bounds);
++            rootView.offsetDescendantRectToMyCoords(clockWidget, bounds);
++            if (!bounds.intersect(0, 0, rootView.getWidth(), rootView.getHeight())) continue;
++
++            RemoteViews clockRemoteView = new RemoteViews(appContext.getPackageName(), clockLayout(clock.getWeight()));
++            clockRemoteView.setViewPadding(
++                R.id.rn_widget_clock_positioner,
++                bounds.left,
++                bounds.top,
++                rootView.getWidth() - bounds.right,
++                rootView.getHeight() - bounds.bottom
++            );
++            int horizontal = "right".equals(clock.getAlign()) ? Gravity.RIGHT : "center".equals(clock.getAlign()) ? Gravity.CENTER_HORIZONTAL : Gravity.LEFT;
++            clockRemoteView.setInt(R.id.rn_widget_clock_positioner, "setGravity", horizontal | Gravity.CENTER_VERTICAL);
++            clockRemoteView.setTextViewTextSize(R.id.rn_widget_clock, TypedValue.COMPLEX_UNIT_PX, clock.getTextSizePx());
++            clockRemoteView.setTextColor(R.id.rn_widget_clock, clock.getColor());
++            clockRemoteView.setCharSequence(R.id.rn_widget_clock, "setFormat24Hour", clock.getFormat24());
++            clockRemoteView.setCharSequence(R.id.rn_widget_clock, "setFormat12Hour", clock.getFormat12());
++            widgetView.addView(containerId, clockRemoteView);
++        }
++    }
++
++    private static int clockLayout(int weight) {
++        if (weight <= 200) return R.layout.rn_widget_clock_thin;
++        if (weight <= 300) return R.layout.rn_widget_clock_light;
++        if (weight <= 400) return R.layout.rn_widget_clock_regular;
++        if (weight <= 600) return R.layout.rn_widget_clock_medium;
++        return R.layout.rn_widget_clock_bold;
++    }
++
+     @RequiresApi(Build.VERSION_CODES.N)
+     private void addClickableAreas(int widgetId, RemoteViews remoteWidgetView, WidgetWithViews widgetWithViews) {
+         remoteWidgetView.removeAllViews(R.id.rn_widget_clickable_container);
+diff --git a/node_modules/react-native-android-widget/android/src/main/java/com/reactnativeandroidwidget/builder/ClockView.java b/node_modules/react-native-android-widget/android/src/main/java/com/reactnativeandroidwidget/builder/ClockView.java
+new file mode 100644
+index 0000000..be9d22f
+--- /dev/null
++++ b/node_modules/react-native-android-widget/android/src/main/java/com/reactnativeandroidwidget/builder/ClockView.java
+@@ -0,0 +1,74 @@
++package com.reactnativeandroidwidget.builder;
++
++import android.graphics.Color;
++import android.view.View;
++import android.widget.TextView;
++
++import com.facebook.react.bridge.ReadableMap;
++
++/**
++ * A TextWidget with a "clock" prop ({ format24, format12 }): the image keeps
++ * its place empty and the home screen draws a live TextClock over it, so the
++ * time (or the date) moves on without the widget being drawn again.
++ */
++public class ClockView {
++    private final View view;
++    private final String format24;
++    private final String format12;
++    private final float textSizePx;
++    private final int color;
++    private final int weight;
++    private final String align;
++
++    public ClockView(TextView view, ReadableMap props) {
++        ReadableMap clock = props.getMap("clock");
++        this.view = view;
++        this.format24 = clock != null && clock.hasKey("format24") ? clock.getString("format24") : "HH:mm";
++        this.format12 = clock != null && clock.hasKey("format12") ? clock.getString("format12") : "h:mm";
++        this.textSizePx = view.getTextSize();
++        this.color = Color.parseColor(props.hasKey("color") ? props.getString("color") : "#000000");
++        int fontWeight = 400;
++        if (props.hasKey("fontWeight")) {
++            String style = props.getString("fontWeight");
++            if ("bold".equals(style)) {
++                fontWeight = 700;
++            } else if (!"normal".equals(style)) {
++                try {
++                    fontWeight = Integer.parseInt(style);
++                } catch (NumberFormatException ignored) {
++                    fontWeight = 400;
++                }
++            }
++        }
++        this.weight = fontWeight;
++        this.align = props.hasKey("textAlign") ? props.getString("textAlign") : "left";
++    }
++
++    public View getView() {
++        return view;
++    }
++
++    public String getFormat24() {
++        return format24;
++    }
++
++    public String getFormat12() {
++        return format12;
++    }
++
++    public float getTextSizePx() {
++        return textSizePx;
++    }
++
++    public int getColor() {
++        return color;
++    }
++
++    public int getWeight() {
++        return weight;
++    }
++
++    public String getAlign() {
++        return align;
++    }
++}
+diff --git a/node_modules/react-native-android-widget/android/src/main/java/com/reactnativeandroidwidget/builder/WidgetFactory.java b/node_modules/react-native-android-widget/android/src/main/java/com/reactnativeandroidwidget/builder/WidgetFactory.java
+index 8c48f14..d99790a 100644
+--- a/node_modules/react-native-android-widget/android/src/main/java/com/reactnativeandroidwidget/builder/WidgetFactory.java
++++ b/node_modules/react-native-android-widget/android/src/main/java/com/reactnativeandroidwidget/builder/WidgetFactory.java
+@@ -1,6 +1,7 @@
+ package com.reactnativeandroidwidget.builder;
+ 
+ import android.view.View;
++import android.widget.TextView;
+ 
+ import androidx.annotation.NonNull;
+ 
+@@ -29,11 +30,13 @@ import java.util.Objects;
+ public class WidgetFactory {
+     private final List<ClickableView> clickableViews;
+     private final List<CollectionView> collectionViews;
++    private final List<ClockView> clockViews;
+     private String rootAccessibilityLabel;
+ 
+     private WidgetFactory() {
+         this.clickableViews = new ArrayList<>();
+         this.collectionViews = new ArrayList<>();
++        this.clockViews = new ArrayList<>();
+         this.rootAccessibilityLabel = null;
+     }
+ 
+@@ -57,7 +60,7 @@ public class WidgetFactory {
+         ResourceUtils.clear();
+ 
+         Collections.sort(widgetFactory.clickableViews);
+-        return new WidgetWithViews(view, widgetFactory.clickableViews, widgetFactory.collectionViews, widgetFactory.rootAccessibilityLabel);
++        return new WidgetWithViews(view, widgetFactory.clickableViews, widgetFactory.collectionViews, widgetFactory.clockViews, widgetFactory.rootAccessibilityLabel);
+     }
+ 
+     @NonNull
+@@ -90,6 +93,10 @@ public class WidgetFactory {
+             );
+         }
+ 
++        if (view instanceof TextView && config.getMap("props").hasKey("clock")) {
++            clockViews.add(new ClockView((TextView) view, config.getMap("props")));
++        }
++
+         if (config.getMap("props").hasKey("clickAction")) {
+             ReadableMap props = config.getMap("props");
+             String accessibilityLabel = null;
+diff --git a/node_modules/react-native-android-widget/android/src/main/java/com/reactnativeandroidwidget/builder/WidgetWithViews.java b/node_modules/react-native-android-widget/android/src/main/java/com/reactnativeandroidwidget/builder/WidgetWithViews.java
+index 01175bc..0b74b94 100644
+--- a/node_modules/react-native-android-widget/android/src/main/java/com/reactnativeandroidwidget/builder/WidgetWithViews.java
++++ b/node_modules/react-native-android-widget/android/src/main/java/com/reactnativeandroidwidget/builder/WidgetWithViews.java
+@@ -4,12 +4,14 @@ import android.view.View;
+ 
+ import androidx.annotation.Nullable;
+ 
++import java.util.Collections;
+ import java.util.List;
+ 
+ public class WidgetWithViews {
+     private final View rootView;
+     private final List<ClickableView> clickableViews;
+     private final List<CollectionView> collectionViews;
++    private final List<ClockView> clockViews;
+     private final String rootAccessibilityLabel;
+ 
+     WidgetWithViews(View rootView, List<ClickableView> clickableViews, List<CollectionView> collectionViews) {
+@@ -17,9 +19,14 @@ public class WidgetWithViews {
+     }
+ 
+     WidgetWithViews(View rootView, List<ClickableView> clickableViews, List<CollectionView> collectionViews, @Nullable String rootAccessibilityLabel) {
++        this(rootView, clickableViews, collectionViews, Collections.emptyList(), rootAccessibilityLabel);
++    }
++
++    WidgetWithViews(View rootView, List<ClickableView> clickableViews, List<CollectionView> collectionViews, List<ClockView> clockViews, @Nullable String rootAccessibilityLabel) {
+         this.rootView = rootView;
+         this.clickableViews = clickableViews;
+         this.collectionViews = collectionViews;
++        this.clockViews = clockViews;
+         this.rootAccessibilityLabel = rootAccessibilityLabel;
+     }
+ 
+@@ -35,6 +42,10 @@ public class WidgetWithViews {
+         return collectionViews;
+     }
+ 
++    public List<ClockView> getClockViews() {
++        return clockViews;
++    }
++
+     @Nullable
+     public String getRootAccessibilityLabel() {
+         return rootAccessibilityLabel;
+diff --git a/node_modules/react-native-android-widget/android/src/main/java/com/reactnativeandroidwidget/builder/widget/TextWidget.java b/node_modules/react-native-android-widget/android/src/main/java/com/reactnativeandroidwidget/builder/widget/TextWidget.java
+index 0d0d8e5..19f1bba 100644
+--- a/node_modules/react-native-android-widget/android/src/main/java/com/reactnativeandroidwidget/builder/widget/TextWidget.java
++++ b/node_modules/react-native-android-widget/android/src/main/java/com/reactnativeandroidwidget/builder/widget/TextWidget.java
+@@ -54,6 +54,12 @@ public class TextWidget extends BaseWidget<TextView> {
+         setFont();
+         setShadow();
+ 
++        // A clock: the home screen draws it live over the image (see ClockView), the image keeps its place empty.
++        if (props.hasKey("clock")) {
++            view.setTextColor(Color.TRANSPARENT);
++            view.setShadowLayer(0, 0, 0, Color.TRANSPARENT);
++        }
++
+         if (props.hasKey("letterSpacing")) {
+             view.setLetterSpacing((float) (props.getDouble("letterSpacing") / getFontSize()));
+         }
+diff --git a/node_modules/react-native-android-widget/android/src/main/res/layout-night/rn_widget.xml b/node_modules/react-native-android-widget/android/src/main/res/layout-night/rn_widget.xml
+index 9c9a2b0..01f8d28 100644
+--- a/node_modules/react-native-android-widget/android/src/main/res/layout-night/rn_widget.xml
++++ b/node_modules/react-native-android-widget/android/src/main/res/layout-night/rn_widget.xml
+@@ -19,6 +19,18 @@
+         android:scaleType="fitCenter"
+         android:visibility="visible" />
+ 
++    <FrameLayout
++        android:id="@+id/rn_widget_clock_container_light"
++        android:layout_width="match_parent"
++        android:layout_height="match_parent"
++        android:visibility="gone" />
++
++    <FrameLayout
++        android:id="@+id/rn_widget_clock_container_dark"
++        android:layout_width="match_parent"
++        android:layout_height="match_parent"
++        android:visibility="visible" />
++
+     <FrameLayout
+         android:id="@+id/rn_widget_clickable_container"
+         android:layout_width="match_parent"
+diff --git a/node_modules/react-native-android-widget/android/src/main/res/layout/rn_widget.xml b/node_modules/react-native-android-widget/android/src/main/res/layout/rn_widget.xml
+index cf3927a..adc0562 100644
+--- a/node_modules/react-native-android-widget/android/src/main/res/layout/rn_widget.xml
++++ b/node_modules/react-native-android-widget/android/src/main/res/layout/rn_widget.xml
+@@ -19,6 +19,18 @@
+         android:scaleType="fitCenter"
+         android:visibility="gone" />
+ 
++    <FrameLayout
++        android:id="@+id/rn_widget_clock_container_light"
++        android:layout_width="match_parent"
++        android:layout_height="match_parent"
++        android:visibility="visible" />
++
++    <FrameLayout
++        android:id="@+id/rn_widget_clock_container_dark"
++        android:layout_width="match_parent"
++        android:layout_height="match_parent"
++        android:visibility="gone" />
++
+     <FrameLayout
+         android:id="@+id/rn_widget_clickable_container"
+         android:layout_width="match_parent"
+diff --git a/node_modules/react-native-android-widget/android/src/main/res/layout/rn_widget_clock_bold.xml b/node_modules/react-native-android-widget/android/src/main/res/layout/rn_widget_clock_bold.xml
+new file mode 100644
+index 0000000..ae740cb
+--- /dev/null
++++ b/node_modules/react-native-android-widget/android/src/main/res/layout/rn_widget_clock_bold.xml
+@@ -0,0 +1,15 @@
++<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
++    android:id="@+id/rn_widget_clock_positioner"
++    android:layout_width="match_parent"
++    android:layout_height="match_parent"
++    android:orientation="horizontal">
++
++    <TextClock
++        android:id="@+id/rn_widget_clock"
++        android:layout_width="wrap_content"
++        android:layout_height="wrap_content"
++        android:ellipsize="end"
++        android:fontFamily="sans-serif"
++        android:maxLines="1"
++        android:textStyle="bold" />
++</LinearLayout>
+diff --git a/node_modules/react-native-android-widget/android/src/main/res/layout/rn_widget_clock_light.xml b/node_modules/react-native-android-widget/android/src/main/res/layout/rn_widget_clock_light.xml
+new file mode 100644
+index 0000000..c7066f6
+--- /dev/null
++++ b/node_modules/react-native-android-widget/android/src/main/res/layout/rn_widget_clock_light.xml
+@@ -0,0 +1,15 @@
++<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
++    android:id="@+id/rn_widget_clock_positioner"
++    android:layout_width="match_parent"
++    android:layout_height="match_parent"
++    android:orientation="horizontal">
++
++    <TextClock
++        android:id="@+id/rn_widget_clock"
++        android:layout_width="wrap_content"
++        android:layout_height="wrap_content"
++        android:ellipsize="end"
++        android:fontFamily="sans-serif-light"
++        android:maxLines="1"
++        android:textStyle="normal" />
++</LinearLayout>
+diff --git a/node_modules/react-native-android-widget/android/src/main/res/layout/rn_widget_clock_medium.xml b/node_modules/react-native-android-widget/android/src/main/res/layout/rn_widget_clock_medium.xml
+new file mode 100644
+index 0000000..a467448
+--- /dev/null
++++ b/node_modules/react-native-android-widget/android/src/main/res/layout/rn_widget_clock_medium.xml
+@@ -0,0 +1,15 @@
++<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
++    android:id="@+id/rn_widget_clock_positioner"
++    android:layout_width="match_parent"
++    android:layout_height="match_parent"
++    android:orientation="horizontal">
++
++    <TextClock
++        android:id="@+id/rn_widget_clock"
++        android:layout_width="wrap_content"
++        android:layout_height="wrap_content"
++        android:ellipsize="end"
++        android:fontFamily="sans-serif-medium"
++        android:maxLines="1"
++        android:textStyle="normal" />
++</LinearLayout>
+diff --git a/node_modules/react-native-android-widget/android/src/main/res/layout/rn_widget_clock_regular.xml b/node_modules/react-native-android-widget/android/src/main/res/layout/rn_widget_clock_regular.xml
+new file mode 100644
+index 0000000..2bdb3ee
+--- /dev/null
++++ b/node_modules/react-native-android-widget/android/src/main/res/layout/rn_widget_clock_regular.xml
+@@ -0,0 +1,15 @@
++<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
++    android:id="@+id/rn_widget_clock_positioner"
++    android:layout_width="match_parent"
++    android:layout_height="match_parent"
++    android:orientation="horizontal">
++
++    <TextClock
++        android:id="@+id/rn_widget_clock"
++        android:layout_width="wrap_content"
++        android:layout_height="wrap_content"
++        android:ellipsize="end"
++        android:fontFamily="sans-serif"
++        android:maxLines="1"
++        android:textStyle="normal" />
++</LinearLayout>
+diff --git a/node_modules/react-native-android-widget/android/src/main/res/layout/rn_widget_clock_thin.xml b/node_modules/react-native-android-widget/android/src/main/res/layout/rn_widget_clock_thin.xml
+new file mode 100644
+index 0000000..2608abe
+--- /dev/null
++++ b/node_modules/react-native-android-widget/android/src/main/res/layout/rn_widget_clock_thin.xml
+@@ -0,0 +1,15 @@
++<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
++    android:id="@+id/rn_widget_clock_positioner"
++    android:layout_width="match_parent"
++    android:layout_height="match_parent"
++    android:orientation="horizontal">
++
++    <TextClock
++        android:id="@+id/rn_widget_clock"
++        android:layout_width="wrap_content"
++        android:layout_height="wrap_content"
++        android:ellipsize="end"
++        android:fontFamily="sans-serif-thin"
++        android:maxLines="1"
++        android:textStyle="normal" />
++</LinearLayout>
