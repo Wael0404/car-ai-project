@@ -323,6 +323,8 @@ export interface NextOil {
   kmLeft: number | null;
   /** YYYY-MM-DD */
   date: string | null;
+  /** Share of the interval used (0: just done, 1: due), for the widget gauge; null: unknown. */
+  used?: number | null;
 }
 
 export type CarCondition = "excellent" | "good" | "fair" | "needs_work";

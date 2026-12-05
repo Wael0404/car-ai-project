@@ -62,7 +62,9 @@
         {
           "fonts": [
             "./node_modules/@expo-google-fonts/baloo-bhaijaan-2/700Bold/BalooBhaijaan2_700Bold.ttf",
-            "./node_modules/@expo-google-fonts/baloo-bhaijaan-2/800ExtraBold/BalooBhaijaan2_800ExtraBold.ttf"
+            "./node_modules/@expo-google-fonts/baloo-bhaijaan-2/800ExtraBold/BalooBhaijaan2_800ExtraBold.ttf",
+            "./node_modules/@expo-google-fonts/inter/600SemiBold/Inter_600SemiBold.ttf",
+            "./node_modules/@expo-google-fonts/inter/800ExtraBold/Inter_800ExtraBold.ttf"
           ],
           "widgets": [
             {
@@ -78,15 +80,15 @@
               "updatePeriodMillis": 21600000
             },
             {
-              "name": "Clock",
-              "label": "Horloge RobiCar",
-              "description": "L’heure, la date et la semaine de votre voiture",
-              "minWidth": "250dp",
+              "name": "Car",
+              "label": "Ma voiture",
+              "description": "Kilométrage, date et heure, vidange et raccourcis",
+              "minWidth": "110dp",
               "minHeight": "110dp",
               "targetCellWidth": 4,
               "targetCellHeight": 2,
               "resizeMode": "horizontal|vertical",
-              "previewImage": "./assets/widget-preview/clock.png",
+              "previewImage": "./assets/widget-preview/car.png",
               "updatePeriodMillis": 1800000
             }
           ]

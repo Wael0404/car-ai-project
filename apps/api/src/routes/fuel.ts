@@ -133,7 +133,10 @@ function nextOilChange(
   const log = buildOilLog(plan.items as unknown as PlanItem[], v.maintenanceRecords, v.mileageKm, since, now);
   if (!log.next) return null;
   const pace = drivingRate(v.fuelEntries.map((e) => ({ date: e.createdAt, odometerKm: e.odometerKm })), v.mileageKm, since, now);
-  return { status: log.next.status, dueKm: log.next.nextDueKm, kmLeft: log.next.kmLeft, date: oilChangeDate(log.next, pace, now) };
+  // Share of the interval used, for the widget's gauge: from the last oil change, else from the plan's interval.
+  const interval = log.item?.intervalKm;
+  const used = log.next.used ?? (interval && log.next.kmLeft !== null ? Math.max(0, Math.round((1 - log.next.kmLeft / interval) * 100) / 100) : null);
+  return { status: log.next.status, dueKm: log.next.nextDueKm, kmLeft: log.next.kmLeft, date: oilChangeDate(log.next, pace, now), used };
 }
 
 /* ------------------------------------ Routes ------------------------------------ */

@@ -9,8 +9,8 @@ import type { PendingCheckin, WidgetEntry } from "./entry";
  */
 
 export const WIDGET_NAME = "Checkin";
-/** The clock: the time, the date and the car's week. */
-export const CLOCK_WIDGET_NAME = "Clock";
+/** "Ma voiture": the mileage, the date and time, the oil gauge and shortcuts. */
+export const CAR_WIDGET_NAME = "Car";
 const KEY = "carai.phoneWidget.v1";
 const ENTRY_KEY = "carai.phoneWidget.entry.v1";
 const PENDING_KEY = "carai.phoneWidget.pending.v1";

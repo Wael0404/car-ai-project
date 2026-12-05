@@ -163,6 +163,11 @@ export const fr = {
   "fuel.phone.oilOnlyKm": "🛢️ Vidange dans {km}",
   "fuel.phone.oilLate": "🛢️ Vidange en retard !",
   "fuel.phone.oilOver": "dépassée de {km}",
+  "fuel.car.oil": "Vidange",
+  "fuel.car.history": "Historique",
+  "fuel.car.oilLate": "🛢️ Vidange en retard",
+  "fuel.car.oilIn": "🛢️ Vidange dans {km}",
+  "fuel.car.oilOn": "🛢️ Vidange le {date}",
 
   "fuel.day.1": "dimanche",
   "fuel.day.2": "lundi",
@@ -344,6 +349,11 @@ export const ar: { [K in keyof typeof fr]: string } = {
   "fuel.phone.oilOnlyKm": "🛢️ تغيير الزيت بعد {km}",
   "fuel.phone.oilLate": "🛢️ تغيير الزيت متأخر!",
   "fuel.phone.oilOver": "تجاوز بـ {km}",
+  "fuel.car.oil": "تغيير الزيت",
+  "fuel.car.history": "السجل",
+  "fuel.car.oilLate": "🛢️ تغيير الزيت متأخر",
+  "fuel.car.oilIn": "🛢️ تغيير الزيت بعد {km}",
+  "fuel.car.oilOn": "🛢️ تغيير الزيت يوم {date}",
 
   "fuel.day.1": "أحد",
   "fuel.day.2": "اثنين",
