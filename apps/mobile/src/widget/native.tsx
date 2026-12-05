@@ -12,7 +12,7 @@ import { vehicleTitle } from "@/lib/format";
 import type { CheckinStatus, Vehicle } from "@/lib/types";
 import { invalidateCar } from "@/lib/vehicles";
 import type { PendingCheckin } from "./pending";
-import { CAR_WIDGET_NAME, loadPending, loadSnapshot, removePending, saveSnapshot, WIDGET_NAME, type WidgetSnapshot } from "./snapshot";
+import { CAR_WIDGET_NAME, loadPending, loadSnapshot, removePending, saveSnapshot, type WidgetSnapshot } from "./snapshot";
 import { loadPlace, refreshWeather, roundCoord, savePlace } from "./weather";
 
 /**
@@ -90,17 +90,14 @@ async function updateWeatherPlace(): Promise<boolean> {
   return true;
 }
 
-// Both draw "Ma voiture": the old "Point de la semaine" too, on phones that still have it.
-const ALL_WIDGETS = [CAR_WIDGET_NAME, WIDGET_NAME];
-
-/** Redraws the widgets already on the home screen (and, once per opening, their weather). */
+/** Redraws the widget where it is on the home screen (and, once per opening, its weather). */
 async function refreshPhoneWidget() {
-  const onScreen = await drawWidgets(ALL_WIDGETS);
+  const onScreen = await drawWidgets([CAR_WIDGET_NAME]);
   if (!onScreen || placeChecked) return;
   placeChecked = true;
   const moved = await updateWeatherPlace().catch(() => false);
   await refreshWeather(moved);
-  await drawWidgets(ALL_WIDGETS);
+  await drawWidgets([CAR_WIDGET_NAME]);
 }
 
 /** Saves what the widget shows and redraws the widgets already on the home screen. */

@@ -8,9 +8,7 @@ import type { PendingCheckin } from "./pending";
  * network, no session there), from this copy.
  */
 
-/** The old "Point de la semaine" widget: on phones that still have it, it now draws "Ma voiture". */
-export const WIDGET_NAME = "Checkin";
-/** "Ma voiture": the mileage, the date and time, the oil gauge and shortcuts. */
+/** "Ma voiture", RobiCar's only phone widget (the name of its native receiver, see app.json). */
 export const CAR_WIDGET_NAME = "Car";
 const KEY = "carai.phoneWidget.v1";
 const PENDING_KEY = "carai.phoneWidget.pending.v1";

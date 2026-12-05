@@ -2,7 +2,7 @@
   "expo": {
     "name": "RobiCar",
     "slug": "car-ai",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "runtimeVersion": {
       "policy": "appVersion"
     },
@@ -68,21 +68,9 @@
           ],
           "widgets": [
             {
-              "name": "Checkin",
-              "label": "Point de la semaine",
-              "description": "Kilométrage, carburant et consommation de votre voiture",
-              "minWidth": "250dp",
-              "minHeight": "110dp",
-              "targetCellWidth": 4,
-              "targetCellHeight": 2,
-              "resizeMode": "horizontal|vertical",
-              "previewImage": "./assets/widget-preview/checkin.png",
-              "updatePeriodMillis": 21600000
-            },
-            {
               "name": "Car",
               "label": "Ma voiture",
-              "description": "Kilométrage, date et heure, vidange et raccourcis",
+              "description": "L'heure, la météo, le kilométrage, la vidange et le point de la semaine",
               "minWidth": "110dp",
               "minHeight": "110dp",
               "targetCellWidth": 4,
