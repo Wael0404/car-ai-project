@@ -2,8 +2,9 @@ import * as SecureStore from "expo-secure-store";
 import type { WidgetTaskHandlerProps } from "react-native-android-widget";
 import { setCurrentLang } from "@/i18n";
 import { backToKm, entryAlive, pressKey, selectField, setMode, shownEntry, startEntry, submitEntry, withPending, type WidgetEntry } from "./entry";
-import { addPending, currentCar, loadEntry, loadPending, loadSnapshot, nextCar, saveEntry, saveSnapshot } from "./snapshot";
+import { addPending, CAR_WIDGET_NAME, currentCar, loadEntry, loadPending, loadSnapshot, nextCar, saveEntry, saveSnapshot } from "./snapshot";
 import { widgetViews } from "./views";
+import { loadWeather, refreshWeather } from "./weather";
 
 /** The owner's language (saved by the app), for the widget's texts. */
 async function applySavedLanguage() {
@@ -51,7 +52,11 @@ async function handle(props: WidgetTaskHandlerProps) {
       break;
     case "ENTRY_START": {
       const carId = typeof data.carId === "string" ? data.carId : currentCar(snap)?.id;
-      if (carId) entry = startEntry(carId);
+      if (carId) {
+        // From a box of "Ma voiture": the keypad types in that box (the check-in already begun goes on).
+        const begun = entry && entry.carId === carId ? entry : startEntry(carId);
+        entry = data.field === "km" || data.field === "fuel" ? selectField(begun, data.field) : begun;
+      }
       break;
     }
     case "KEY":
@@ -96,7 +101,9 @@ async function handle(props: WidgetTaskHandlerProps) {
     }
   }
 
-  props.renderWidget(widgetViews({ snap: withPending(snap, pending), entry }, props.widgetInfo.height, props.widgetInfo.width, props.widgetInfo.widgetName));
+  // "Ma voiture" shows the weather: asked again (at most every 30 min) when Android redraws it, not on a key press.
+  const weather = props.widgetInfo.widgetName === CAR_WIDGET_NAME ? (click ? await loadWeather() : await refreshWeather()) : null;
+  props.renderWidget(widgetViews({ snap: withPending(snap, pending), entry, weather }, props.widgetInfo.height, props.widgetInfo.width, props.widgetInfo.widgetName));
   if (entry !== stored) await saveEntry(entry);
 }
 

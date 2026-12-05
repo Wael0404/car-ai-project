@@ -1,5 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
+import * as Location from "expo-location";
 import { router } from "expo-router";
+import * as SecureStore from "expo-secure-store";
 import { useEffect } from "react";
 import { Alert, AppState, NativeModules, Platform, TurboModuleRegistry } from "react-native";
 import { useRobi } from "@/components/RobiToast";
@@ -11,6 +13,7 @@ import type { CheckinStatus, Vehicle } from "@/lib/types";
 import { invalidateCar } from "@/lib/vehicles";
 import type { PendingCheckin } from "./entry";
 import { CAR_WIDGET_NAME, loadPending, loadSnapshot, removePending, saveSnapshot, WIDGET_NAME, type WidgetSnapshot } from "./snapshot";
+import { loadPlace, refreshWeather, roundCoord, savePlace } from "./weather";
 
 /**
  * The phone's home-screen widget, from inside the app. Its native part is
@@ -23,18 +26,78 @@ type WidgetLib = typeof import("react-native-android-widget");
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const widgetLib = (): WidgetLib => require("react-native-android-widget") as WidgetLib;
 
-/** Redraws the widgets already on the home screen. */
-async function refreshPhoneWidget() {
+/** Redraws these widgets where they are on the home screen. True when one of them is there. */
+async function drawWidgets(names: string[]): Promise<boolean> {
   // Drawing needs the widget library: loaded only here, in the installed app.
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { loadWidgetState, widgetViews } = require("./views") as typeof import("./views");
-  for (const widgetName of [WIDGET_NAME, CAR_WIDGET_NAME]) {
+  let found = false;
+  for (const widgetName of names) {
     await widgetLib().requestWidgetUpdate({
       widgetName,
-      renderWidget: async (info) => widgetViews(await loadWidgetState(), info.height, info.width, widgetName),
+      renderWidget: async (info) => {
+        found = true;
+        return widgetViews(await loadWidgetState(), info.height, info.width, widgetName);
+      },
       widgetNotFound: () => {},
     });
   }
+  return found;
+}
+
+const ASKED_PLACE_KEY = "carai.phoneWidget.placeAsked.v1";
+let placeChecked = false;
+
+/**
+ * Where the phone is, for the weather of "Ma voiture": asked once, after a
+ * word on why, and only when that widget is on the home screen. True when
+ * the place changed.
+ */
+async function updateWeatherPlace(): Promise<boolean> {
+  let perm = await Location.getForegroundPermissionsAsync();
+  if (!perm.granted) {
+    if (!perm.canAskAgain || (await SecureStore.getItemAsync(ASKED_PLACE_KEY))) return false;
+    await SecureStore.setItemAsync(ASKED_PLACE_KEY, "1");
+    const yes = await new Promise<boolean>((resolve) =>
+      Alert.alert(
+        t("fuel.weather.askTitle"),
+        t("fuel.weather.askText"),
+        [
+          { text: t("fuel.weather.later"), style: "cancel", onPress: () => resolve(false) },
+          { text: t("fuel.weather.allow"), onPress: () => resolve(true) },
+        ],
+        { cancelable: true, onDismiss: () => resolve(false) },
+      ),
+    );
+    if (!yes) return false;
+    perm = await Location.requestForegroundPermissionsAsync();
+    if (!perm.granted) return false;
+  }
+  const pos = (await Location.getLastKnownPositionAsync()) ?? (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Low }));
+  if (!pos) return false;
+  const lat = roundCoord(pos.coords.latitude);
+  const lon = roundCoord(pos.coords.longitude);
+  const previous = await loadPlace();
+  if (previous && !previous.fallback && previous.lat === lat && previous.lon === lon && previous.name) return false;
+  let name: string | null = null;
+  try {
+    const [g] = await Location.reverseGeocodeAsync({ latitude: lat, longitude: lon });
+    name = g?.city ?? g?.subregion ?? g?.region ?? null;
+  } catch {
+    name = null;
+  }
+  await savePlace({ lat, lon, name });
+  return true;
+}
+
+/** Redraws the widgets already on the home screen (and, once per opening, the weather of "Ma voiture"). */
+async function refreshPhoneWidget() {
+  const carOnScreen = await drawWidgets([WIDGET_NAME, CAR_WIDGET_NAME]);
+  if (!carOnScreen || placeChecked) return;
+  placeChecked = true;
+  const moved = await updateWeatherPlace().catch(() => false);
+  await refreshWeather(moved);
+  await drawWidgets([CAR_WIDGET_NAME]);
 }
 
 /** Saves what the widget shows and redraws the widgets already on the home screen. */
