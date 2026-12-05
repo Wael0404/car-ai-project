@@ -87,6 +87,30 @@ index a68fef1..74c3f95 100644
      @RequiresApi(Build.VERSION_CODES.N)
      private void addClickableAreas(int widgetId, RemoteViews remoteWidgetView, WidgetWithViews widgetWithViews) {
          remoteWidgetView.removeAllViews(R.id.rn_widget_clickable_container);
+diff --git a/node_modules/react-native-android-widget/android/src/main/java/com/reactnativeandroidwidget/RNWidgetProvider.java b/node_modules/react-native-android-widget/android/src/main/java/com/reactnativeandroidwidget/RNWidgetProvider.java
+index 983ff91..0aff85e 100644
+--- a/node_modules/react-native-android-widget/android/src/main/java/com/reactnativeandroidwidget/RNWidgetProvider.java
++++ b/node_modules/react-native-android-widget/android/src/main/java/com/reactnativeandroidwidget/RNWidgetProvider.java
+@@ -51,12 +51,15 @@ public class RNWidgetProvider extends AppWidgetProvider {
+             RNWidgetSizing.updateStoredSize(context, widgetId);
+             Data resizeData = RNWidgetJsCommunication.buildData(context, getClass().getSimpleName(), widgetId, "WIDGET_RESIZED");
+             RNWidgetJsCommunication.startBackgroundTask(context, resizeData);
+-            // Before correction, the image and hit areas may disagree. Consume this tap
+-            // instead of executing a potentially unintended custom or native action.
++            // RobiCar: this is the first tap on a new (or resized) widget, the one that reveals
++            // its real size. Consuming it made the owner tap twice: it only redrew the widget.
++            // It now also does its action. The hit areas stretch with the widget, so a tap on a
++            // button drawn at the old size usually lands on that button's own area, and every
++            // RobiCar action is harmless (it opens a screen or shows the next car).
++        } else if (RNWidgetSizing.hasOutdatedSize(context, widgetId, incomingIntent)) {
++            // A second tap can arrive before the corrective render replaces the old overlays.
+             return;
+         }
+-        // A second tap can arrive before the corrective render replaces the old overlays.
+-        if (RNWidgetSizing.hasOutdatedSize(context, widgetId, incomingIntent)) return;
+         String clickAction = incomingIntent.getStringExtra("clickAction");
+         if (clickAction != null) {
+             switch (clickAction) {
 diff --git a/node_modules/react-native-android-widget/android/src/main/java/com/reactnativeandroidwidget/builder/ClockView.java b/node_modules/react-native-android-widget/android/src/main/java/com/reactnativeandroidwidget/builder/ClockView.java
 new file mode 100644
 index 0000000..be9d22f
