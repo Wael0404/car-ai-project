@@ -1,6 +1,7 @@
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { View } from "react-native";
+import { BackHandler, View } from "react-native";
+import { useLanguage } from "@/components/LanguageProvider";
 import { CheckinForm, ConsumptionCard } from "@/components/Fuel";
 import { RequireAuth } from "@/components/RequireAuth";
 import { RobotGuide } from "@/components/Robot";
@@ -12,6 +13,7 @@ import { enableReminder, readReminder, reminderWhen, useReminder, type ReminderR
 import { radius, space } from "@/lib/theme";
 import type { FuelLog } from "@/lib/types";
 import { useVehicles } from "@/lib/vehicles";
+import { usePhoneWidgetSync } from "@/widget/native";
 
 const reminderText = (r: ReminderResult) =>
   r === "on" ? tr("fuel.reminder.on", { when: reminderWhen(readReminder()) }) : r === "denied" ? tr("fuel.reminder.denied") : tr("fuel.reminder.unavailable");
@@ -53,9 +55,15 @@ function ReminderOffer({ message }: { message: string | null }) {
 }
 
 function CheckinFlow() {
-  const { vehicleId: param } = useLocalSearchParams<{ vehicleId?: string }>();
+  // From a box of the home-screen widget: the keyboard opens on that box, and "Terminer" goes back to the home screen.
+  const { vehicleId: param, focus: focusParam, from } = useLocalSearchParams<{ vehicleId?: string; focus?: string; from?: string }>();
+  const focus = focusParam === "km" || focusParam === "fuel" ? focusParam : undefined;
+  const fromWidget = from === "widget";
   const cars = useVehicles();
   const checkins = useCheckins();
+  const { lang } = useLanguage();
+  // The widget shows the check-in just saved, even when the owner goes straight back to the home screen.
+  usePhoneWidgetSync(cars.data, checkins.data?.items, lang);
   const [selected, setSelected] = useState<string | undefined>(param);
   const [saved, setSaved] = useState<{ vehicleId: string; log: FuelLog; first: boolean } | null>(null);
   const [reminderMsg, setReminderMsg] = useState<string | null>(null);
@@ -101,7 +109,7 @@ function CheckinFlow() {
             label={tr("fuel.checkin.finish")}
             variant={next ? "ghost" : "primary"}
             icon="checkmark-done"
-            onPress={() => (router.canGoBack() ? router.back() : router.replace("/garage"))}
+            onPress={() => (fromWidget ? BackHandler.exitApp() : router.canGoBack() ? router.back() : router.replace("/garage"))}
           />
         </View>
       ) : (
@@ -116,7 +124,14 @@ function CheckinFlow() {
               options={list.map((c) => ({ value: c.id, label: vehicleTitle(c), icon: due.includes(c.id) ? "alert-circle" : "checkmark-circle" }))}
             />
           ) : null}
-          {current ? <CheckinForm key={current} vehicleId={current} onSaved={(log, first) => void onSaved(current, log, first)} /> : null}
+          {current ? (
+            <CheckinForm
+              key={current}
+              vehicleId={current}
+              focus={current === param ? focus : undefined}
+              onSaved={(log, first) => void onSaved(current, log, first)}
+            />
+          ) : null}
         </View>
       )}
     </Screen>

@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { useState } from "react";
-import { Alert, Pressable, Text, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { Alert, Pressable, Text, View, type TextInputInstance } from "react-native";
 import { BarChart } from "@/components/charts";
 import { RobotGuide, type RobotMood } from "@/components/Robot";
 import { Button, Card, Field, IconTile, Pill, SectionTitle, Segmented, Skeleton, Txt, type IconName } from "@/components/ui";
@@ -322,10 +322,31 @@ export function fuelName(fuel: string | null): string {
  * check-in, in dinars (turned into liters with the price per liter) or in
  * liters. Electric cars: the odometer only.
  */
-export function CheckinForm({ vehicleId, onSaved }: { vehicleId: string; onSaved: (log: FuelLog, first: boolean) => void }) {
+export function CheckinForm({
+  vehicleId,
+  onSaved,
+  focus,
+}: {
+  vehicleId: string;
+  onSaved: (log: FuelLog, first: boolean) => void;
+  /** The box to type in first, the phone's keyboard open on it (from the home-screen widget). */
+  focus?: "km" | "fuel";
+}) {
   const t = useTheme();
   const { data: log, isLoading } = useFuelLog(vehicleId);
   const d = useCheckinDraft(vehicleId, log, onSaved);
+  const kmRef = useRef<TextInputInstance>(null);
+  const amountRef = useRef<TextInputInstance>(null);
+  const ready = !!log;
+  const fuelFirst = focus === "fuel" && !!log && !log.electric;
+
+  // Once the form shows: the keyboard opens on the box asked for (after the
+  // screen's opening animation, else Android may not show it).
+  useEffect(() => {
+    if (!focus || !ready) return;
+    const timer = setTimeout(() => (fuelFirst ? amountRef : kmRef).current?.focus(), 350);
+    return () => clearTimeout(timer);
+  }, [focus, ready, fuelFirst]);
 
   if (isLoading || !log) return <Skeleton height={260} style={{ borderRadius: radius.xl }} />;
   const fuelLabel = fuelName(log.fuel);
@@ -343,6 +364,7 @@ export function CheckinForm({ vehicleId, onSaved }: { vehicleId: string; onSaved
 
       <Card style={{ gap: space.lg }}>
         <Field
+          ref={kmRef}
           label={tr("fuel.checkin.km")}
           icon="speedometer-outline"
           keyboardType="number-pad"
@@ -380,6 +402,7 @@ export function CheckinForm({ vehicleId, onSaved }: { vehicleId: string; onSaved
             ) : (
               <>
                 <Field
+                  ref={amountRef}
                   label={d.mode === "dt" ? tr("fuel.checkin.amount") : tr("fuel.checkin.liters")}
                   icon={d.mode === "dt" ? "cash-outline" : "water-outline"}
                   keyboardType="decimal-pad"

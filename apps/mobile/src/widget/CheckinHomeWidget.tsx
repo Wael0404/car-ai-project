@@ -303,14 +303,14 @@ const ERROR_TEXT: Record<EntryError, TKey> = {
   full: "fuel.phone.errFull",
 };
 
-export const errorText = (e: WidgetEntry, car: WidgetCar) => (e.error ? t(ERROR_TEXT[e.error], { km: t("unit.km", { n: num(car.mileageKm ?? 0) }) }) : null);
+const errorText = (e: WidgetEntry, car: WidgetCar) => (e.error ? t(ERROR_TEXT[e.error], { km: t("unit.km", { n: num(car.mileageKm ?? 0) }) }) : null);
 
 function fuelLabel(fuel: string | null | undefined): string {
   return fuel === "Diesel" ? t("vehicle.fuel.diesel") : fuel === "Essence" ? t("vehicle.fuel.essence") : t("fuel.home.fuelDefault");
 }
 
 /** "2,525": a price per liter as typed. */
-export const priceText = (p: number) => num(p, 3);
+const priceText = (p: number) => num(p, 3);
 
 type FormFit = FormLayout & { canEditPrice: boolean };
 

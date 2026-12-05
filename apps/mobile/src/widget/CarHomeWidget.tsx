@@ -1,11 +1,8 @@
 "use no memo";
-import type React from "react";
 import { FlexWidget, SvgWidget, TextWidget, type ColorProp } from "react-native-android-widget";
 import { isRTL, t, type TKey } from "@/i18n";
-import { monthName, tnd } from "@/lib/format";
-import { CheckinHomeWidget, errorText, priceText } from "./CheckinHomeWidget";
+import { monthName } from "@/lib/format";
 import { ClockText } from "./ClockText";
-import { litersOf, nextIsFuel, type EntryField, type EntryMode, type WidgetEntry } from "./entry";
 import { ROBI_SVG } from "./robi";
 import { currentCar, isDue, type WidgetCar, type WidgetSnapshot } from "./snapshot";
 import { weatherLook, type Weather } from "./weather";
@@ -19,11 +16,9 @@ import { weatherLook, type Weather } from "./weather";
  * news, and shortcuts. What does not fit the height is left out, least
  * useful first.
  *
- * Touching a box types the check-in on this same page: the time, the
- * weather and the car stay, the boxes show what is typed, and a keypad
- * takes the place of the shortcuts (Android widgets cannot hold text
- * fields). Too small for that, the widget shows the check-in form of
- * ./CheckinHomeWidget instead.
+ * Touching a box opens the app's check-in on that box, with the phone's
+ * own keyboard (Android widgets cannot hold text fields, and the owner
+ * does not want a keypad drawn in the widget).
  *
  * Only primitives of the widget library here (no React Native views, no hooks).
  */
@@ -44,14 +39,12 @@ const c = {
   good: "#16A34A",
   soon: "#D97706",
   late: "#DC2626",
-  lateBg: "#FEE2E2",
   btn: "#F1F5F9",
   btnLine: "#E2E8F0",
   icon: "#334155",
   field: "#F8FAFC",
   fieldBorder: "#CBD5E1",
   accent: "#0E7C74",
-  onAccent: "#FFFFFF",
   todoBg: "#FEF3C7",
   todoText: "#92400E",
   doneBg: "#DCFCE7",
@@ -213,8 +206,6 @@ const CAR_H = 42;
 const ROBI_H = 38;
 const OIL_H = 18;
 const SHORT_H = 40;
-const MODE_H = 32;
-const ACT_H = 46;
 /** The room the time and the date take at this size. */
 const clockH = (size: number) => size * 1.3 + 24;
 /** The biggest time that fits this room (and the widget's width). */
@@ -296,12 +287,15 @@ function CarRow({ car, gauge, open }: { car: WidgetCar; gauge: ReturnType<typeof
   );
 }
 
-/** A box that looks like a text field: touching it types the check-in on this page, in that box. */
+/** The app's check-in for this car, the phone's keyboard open on this box (see app/checkin.tsx). */
+const checkinUri = (car: WidgetCar, field: "km" | "fuel") => `robicar://checkin?vehicleId=${encodeURIComponent(car.id)}&focus=${field}&from=widget`;
+
+/** A box that looks like a text field: touching it opens the check-in on that box, with the phone's keyboard. */
 function InputBox({ car, field, label, hint, width, height }: { car: WidgetCar; field: "km" | "fuel"; label: string; hint: string; width: number; height: number }) {
   return (
     <FlexWidget
-      clickAction="ENTRY_START"
-      clickActionData={{ carId: car.id, field }}
+      clickAction="OPEN_URI"
+      clickActionData={{ uri: checkinUri(car, field) }}
       accessibilityLabel={label}
       style={{
         width,
@@ -326,337 +320,10 @@ function InputBox({ car, field, label, hint, width, height }: { car: WidgetCar; 
 /** Equal widths for `n` boxes side by side ("flex" would size them by their text). */
 const boxWidth = (w: number, n: number) => Math.floor(innerOf(w) / n) - 8;
 
-/* ------------------------------ Typing the check-in on this page ------------------------------ */
-
-interface TypingFit {
-  /** The time, the date and the weather (left out only when nothing else fits). */
-  clock: boolean;
-  /** The car's row (name, mileage, this week's check-in). */
-  car: boolean;
-  /** Robi says what to type, or what is wrong. */
-  robi: boolean;
-  keyH: number;
-  timeSize: number;
-}
-
-/** Height of the phone's keypad: 4 rows of keys. */
-const keypadH = (keyH: number) => 4 * keyH + 3 * 4;
-
-/**
- * The boxes, the phone's keypad and "Enregistrer" under the time: their
- * sizes in this widget, or null when they do not fit (the check-in form instead).
- */
-function typingFit(h: number, w: number, fuelCar: boolean): TypingFit | null {
-  let keyH = 30;
-  let room = h - PAD - (GAP + INPUT_H) - (fuelCar ? GAP + MODE_H : 0) - GAP - keypadH(keyH) - (GAP + ACT_H);
-  if (room < 0) return null;
-  // The time when it fits; the room left goes to it at the end.
-  const clock = room >= clockH(34);
-  const keep = clock ? clockH(34) : 0;
-  const fits = (need: number) => room - need >= keep;
-  let robi = false;
-  let car = false;
-  // Most useful first: Robi's help, keys easy to touch, the car.
-  if (fits(GAP + ROBI_H)) {
-    robi = true;
-    room -= GAP + ROBI_H;
-  }
-  if (fits(4 * 8)) {
-    keyH = 38;
-    room -= 4 * 8;
-  }
-  if (fits(GAP + CAR_H)) {
-    car = true;
-    room -= GAP + CAR_H;
-  }
-  // Bigger keys with what is left, keeping a big time.
-  const spare = room - (clock ? clockH(48) : 0);
-  if (spare > 0) {
-    const add = Math.min(52 - keyH, Math.floor(spare / 4));
-    keyH += add;
-    room -= add * 4;
-  }
-  return { clock, car, robi, keyH, timeSize: timeFor(room, w) };
-}
-
-/** A box of the check-in: its label (or what is wrong), the number typed or a hint, the cursor when it is the one typed in. */
-function TypingBox({
-  field,
-  label,
-  value,
-  placeholder,
-  active,
-  error,
-  width,
-  small,
-}: {
-  field: EntryField;
-  label: string;
-  value: string | null;
-  placeholder: string;
-  active: boolean;
-  /** What is wrong with it: red, and said in its label when Robi has no room. */
-  error: { show: boolean; text: string | null };
-  width: number;
-  small: boolean;
-}) {
-  const cursor = active ? <TextWidget key="cur" text="|" style={{ fontFamily: SANS, fontSize: small ? 16 : 19, color: error.show ? c.late : c.accent }} /> : null;
-  const text = (
-    <TextWidget
-      key="v"
-      text={value ?? placeholder}
-      maxLines={1}
-      truncate="END"
-      allowFontScaling={false}
-      style={{ fontFamily: value ? SANS_XB : SANS, fontSize: value ? (small ? 16 : 19) : 14, color: value ? c.ink : c.faint }}
-    />
-  );
-  return (
-    <FlexWidget
-      clickAction="ENTRY_FIELD"
-      clickActionData={{ field }}
-      accessibilityLabel={label}
-      style={{
-        width,
-        height: INPUT_H,
-        marginHorizontal: 4,
-        backgroundColor: active ? c.card : c.field,
-        borderRadius: 14,
-        borderWidth: active || error.show ? 3 : 2,
-        borderColor: error.show ? c.late : active ? c.accent : c.fieldBorder,
-        paddingHorizontal: 11,
-        flexDirection: "column",
-        justifyContent: "center",
-        alignItems: start(),
-      }}
-    >
-      <TextWidget
-        text={error.show && error.text ? error.text : label}
-        maxLines={1}
-        truncate="END"
-        style={{ fontFamily: SANS, fontSize: 12, color: error.show ? c.late : active ? c.accent : c.sub, textAlign: align() }}
-      />
-      <FlexWidget style={{ flexDirection: "row", alignItems: "center" }}>
-        {ordered((value ? [text, cursor] : [cursor, text]).filter((x): x is React.JSX.Element => !!x))}
-      </FlexWidget>
-    </FlexWidget>
-  );
-}
-
-/** En dinars / En litres / Pas de plein. */
-function ModeChips({ mode, inner }: { mode: EntryMode; inner: number }) {
-  const optW = Math.floor((inner - 4) / 3);
-  const option = (m: EntryMode, label: string) => {
-    const on = mode === m;
-    return (
-      <FlexWidget
-        key={m}
-        clickAction="ENTRY_MODE"
-        clickActionData={{ mode: m }}
-        accessibilityLabel={label}
-        style={{ width: optW, height: MODE_H - 4, backgroundColor: on ? c.accent : c.btn, borderRadius: 12, alignItems: "center", justifyContent: "center" }}
-      >
-        <TextWidget text={label} maxLines={1} truncate="END" style={{ fontFamily: SANS, fontSize: 13, color: on ? c.onAccent : c.sub }} />
-      </FlexWidget>
-    );
-  };
-  return (
-    <FlexWidget style={{ width: "match_parent", height: MODE_H, marginTop: GAP, backgroundColor: c.btn, borderRadius: 14, padding: 2, flexDirection: "row", alignItems: "center" }}>
-      {ordered([option("dt", t("fuel.checkin.inDinars")), option("l", t("fuel.checkin.inLiters")), option("none", t("fuel.checkin.none"))])}
-    </FlexWidget>
-  );
-}
-
-/** The keypad, like a phone's: 1 2 3 at the top, 0 at the bottom. */
-const KEYPAD = [
-  ["1", "2", "3"],
-  ["4", "5", "6"],
-  ["7", "8", "9"],
-  [",", "0", "del"],
-];
-
-function Keypad({ keyH, inner, onKm }: { keyH: number; inner: number; onKm: boolean }) {
-  const layout = KEYPAD;
-  const keyW = Math.floor(inner / 3) - 6;
-  const font = keyH >= 40 ? 22 : 18;
-  return (
-    <FlexWidget style={{ width: "match_parent", marginTop: GAP, flexDirection: "column" }}>
-      {layout.map((row, i) => (
-        // Digits keep their order in Arabic too, like a phone's keypad.
-        <FlexWidget key={`row${i}`} style={{ width: "match_parent", marginTop: i > 0 ? 4 : 0, flexDirection: "row", justifyContent: "center" }}>
-          {row.map((k) => (
-            <FlexWidget
-              key={k}
-              clickAction="KEY"
-              clickActionData={{ k }}
-              accessibilityLabel={k === "del" ? t("fuel.phone.delA11y") : k}
-              style={{ width: keyW, height: keyH, marginHorizontal: 3, backgroundColor: c.btn, borderRadius: 12, borderWidth: 1, borderColor: c.btnLine, alignItems: "center", justifyContent: "center" }}
-            >
-              <TextWidget text={k === "del" ? "⌫" : k} maxLines={1} allowFontScaling={false} style={{ fontFamily: SANS_XB, fontSize: font, color: k === "," && onKm ? c.faint : c.ink }} />
-            </FlexWidget>
-          ))}
-        </FlexWidget>
-      ))}
-    </FlexWidget>
-  );
-}
-
-/** "Ma voiture" while the check-in is typed: the time, the weather and the car stay; the boxes, Robi's help, the keypad, ✕ and "Enregistrer". */
-function Typing({ entry, car, weather, at, w, fit }: { entry: WidgetEntry; car: WidgetCar; weather: Weather | null; at: Date; w: number; fit: TypingFit }) {
-  const inner = innerOf(w);
-  const error = errorText(entry, car);
-  const fuelCar = !car.electric;
-  const dt = fuelCar && entry.mode === "dt";
-  const known = typeof car.priceTnd === "number";
-  const priceBox = dt && (entry.price !== undefined || !known);
-  // The price per liter in a third box when wide enough; else in the fuel box while it is typed.
-  const three = priceBox && boxWidth(w, 3) >= 92;
-  const boxW = boxWidth(w, !fuelCar ? 1 : three ? 3 : 2);
-  const errorOf = (f: EntryField) => ({ show: entry.step === f && !!error, text: fit.robi ? null : error });
-  const unit = entry.mode === "l" ? t("fuel.phone.l") : t("fuel.phone.dt");
-
-  const kmBox = (
-    <TypingBox
-      key="km"
-      field="km"
-      label={three ? t("fuel.car.short.km") : t("fuel.car.km")}
-      value={entry.km ? (three ? num(Number(entry.km)) : t("unit.km", { n: num(Number(entry.km)) })) : null}
-      placeholder={car.mileageKm ? num(car.mileageKm) : t("fuel.checkin.kmPlaceholder")}
-      active={entry.step === "km"}
-      error={errorOf("km")}
-      width={boxW}
-      small={three}
-    />
-  );
-  const fuelBox = (
-    <TypingBox
-      key="fuel"
-      field="fuel"
-      label={entry.mode === "none" ? t("fuel.car.noFuel") : three ? t(dt ? "fuel.car.short.dt" : "fuel.car.short.l") : dt ? t("fuel.car.fuel") : t("fuel.car.fuelL")}
-      value={entry.mode !== "none" && entry.fuel ? `${entry.fuel} ${unit}` : null}
-      placeholder={entry.mode === "none" ? "—" : dt ? t("fuel.checkin.amountPlaceholder") : t("fuel.checkin.litersPlaceholder")}
-      active={entry.step === "fuel"}
-      error={errorOf("fuel")}
-      width={boxW}
-      small={three}
-    />
-  );
-  const priceEl = (
-    <TypingBox
-      key="price"
-      field="price"
-      label={three ? t("fuel.car.short.price") : t("fuel.car.priceBox")}
-      value={entry.price ? `${entry.price} ${t("fuel.phone.dt")}` : null}
-      placeholder={known ? priceText(car.priceTnd as number) : "2,525"}
-      active={entry.step === "price"}
-      error={errorOf("price")}
-      width={boxW}
-      small={three}
-    />
-  );
-  const boxes = !fuelCar ? [kmBox] : three ? [kmBox, fuelBox, priceEl] : [kmBox, entry.step === "price" ? priceEl : fuelBox];
-
-  // What Robi says: what is wrong, else what to type (or that it is ready to save).
-  const liters = litersOf(entry, car);
-  const priceLine = dt && known && !entry.price ? t("fuel.checkin.price", { price: tnd(car.priceTnd as number) }) : null;
-  const kmLine = car.mileageKm ? t("fuel.checkin.kmHelper", { km: t("unit.km", { n: num(car.mileageKm) }) }) : t("fuel.phone.kmHintNone");
-  const help =
-    entry.step === "price"
-      ? { title: t("fuel.car.typePrice"), text: known ? t("fuel.checkin.price", { price: tnd(car.priceTnd as number) }) : t("fuel.phone.errPrice") }
-      : entry.step === "fuel"
-        ? dt
-          ? {
-              title: t("fuel.car.typeAmount"),
-              text:
-                liters !== null
-                  ? [t("fuel.checkin.equals", { liters: t("fuel.unit.liters", { n: liters.toLocaleString("fr-FR", { maximumFractionDigits: 1 }) }) }), priceLine].filter(Boolean).join(" · ")
-                  : (priceLine ?? t("fuel.checkin.severalFills")),
-            }
-          : { title: t("fuel.car.typeLiters"), text: t("fuel.checkin.severalFills") }
-        : { title: t("fuel.car.typeKm"), text: fuelCar && entry.mode === "none" ? t("fuel.car.typeNone") : kmLine };
-  // Ready to save, unless a price per liter is being typed.
-  const ready = !error && !!entry.km && (entry.step !== "price" || !!entry.price) && !nextIsFuel(entry, car) && (!fuelCar || entry.mode === "none" || !!entry.fuel) && (!dt || known || !!entry.price);
-  const title = error ?? (ready ? t("fuel.car.ready") : help.title);
-  const text = help.text;
-  const canEditPrice = entry.step === "fuel" && dt && !priceBox;
-
-  const robi = fit.robi ? (
-    <FlexWidget
-      style={{ width: "match_parent", height: ROBI_H, marginTop: GAP, backgroundColor: error ? c.lateBg : c.robiBg, borderRadius: 14, paddingHorizontal: 8, flexDirection: "row", alignItems: "center" }}
-    >
-      {ordered([
-        <SvgWidget key="face" svg={ROBI_SVG} style={{ width: 28, height: 28 }} />,
-        <FlexWidget key="txt" style={{ flex: 1, flexDirection: "column", alignItems: start(), marginHorizontal: 8 }}>
-          <TextWidget text={title} maxLines={1} truncate="END" style={{ fontFamily: SANS_XB, fontSize: 12, color: error ? c.late : c.accent, textAlign: align() }} />
-          <TextWidget text={text} maxLines={1} truncate="END" style={{ fontFamily: SANS, fontSize: 12, color: c.text, textAlign: align() }} />
-        </FlexWidget>,
-        ...(canEditPrice
-          ? [
-              <FlexWidget key="edit" clickAction="ENTRY_FIELD" clickActionData={{ field: "price" }} style={{ backgroundColor: c.card, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3 }}>
-                <TextWidget text={t("fuel.checkin.priceEdit")} style={{ fontFamily: SANS, fontSize: 12, color: c.accent }} />
-              </FlexWidget>,
-            ]
-          : []),
-      ])}
-    </FlexWidget>
-  ) : null;
-
-  const okText = nextIsFuel(entry, car) ? `${t("fuel.phone.nextStep")} ›` : `✓ ${t("fuel.checkin.save")}`;
-  const actions = (
-    <FlexWidget style={{ width: "match_parent", height: ACT_H, marginTop: GAP, flexDirection: "row" }}>
-      {ordered([
-        <FlexWidget
-          key="x"
-          clickAction="ENTRY_CANCEL"
-          accessibilityLabel={t("common.cancel")}
-          style={{ width: 64, height: ACT_H, marginHorizontal: 3, backgroundColor: c.btn, borderRadius: 14, borderWidth: 1, borderColor: c.btnLine, alignItems: "center", justifyContent: "center" }}
-        >
-          <TextWidget text="✕" style={{ fontFamily: SANS_XB, fontSize: 18, color: c.sub }} />
-        </FlexWidget>,
-        <FlexWidget
-          key="ok"
-          clickAction="ENTRY_OK"
-          accessibilityLabel={okText}
-          style={{ width: inner - 64 - 12, height: ACT_H, marginHorizontal: 3, backgroundColor: c.accent, borderRadius: 14, alignItems: "center", justifyContent: "center" }}
-        >
-          <TextWidget text={okText} maxLines={1} style={{ fontFamily: SANS_XB, fontSize: 16, color: c.onAccent }} />
-        </FlexWidget>,
-      ])}
-    </FlexWidget>
-  );
-
-  return (
-    <FlexWidget
-      style={{
-        height: "match_parent",
-        width: "match_parent",
-        backgroundColor: c.card,
-        borderRadius: 26,
-        borderWidth: 1,
-        borderColor: c.border,
-        padding: 14,
-        flexDirection: "column",
-        justifyContent: "space-between",
-      }}
-    >
-      {fit.clock ? <TopRow at={at} timeSize={fit.timeSize} weather={weather} /> : null}
-      {fit.car ? <CarRow car={car} gauge={null} open={false} /> : null}
-      <FlexWidget style={{ width: "match_parent", flexDirection: "column" }}>
-        <FlexWidget style={{ width: "match_parent", marginTop: GAP, flexDirection: "row" }}>{ordered(boxes)}</FlexWidget>
-        {fuelCar ? <ModeChips mode={entry.mode} inner={inner} /> : null}
-        {robi}
-        <Keypad keyH={fit.keyH} inner={inner} onKm={entry.step === "km"} />
-        {actions}
-      </FlexWidget>
-    </FlexWidget>
-  );
-}
-
 /* ------------------------------------ The widget ------------------------------------ */
 
 export function CarHomeWidget({
   snap,
-  entry = null,
   weather = null,
   height = 0,
   width = 0,
@@ -666,8 +333,6 @@ export function CarHomeWidget({
   now: number;
   /** The cars, with the check-ins waiting on the phone (see withPending). */
   snap: WidgetSnapshot | null;
-  /** The check-in being typed: typed on this page (see Typing). */
-  entry?: WidgetEntry | null;
   weather?: Weather | null;
   /** Size of the widget on the home screen (dp). */
   height?: number;
@@ -676,18 +341,6 @@ export function CarHomeWidget({
   const w = width || 330;
   const h = height || 300;
   const at = new Date(now);
-
-  // Typing the check-in. Left alone 10 minutes, the widget goes back to its home view (the check-in widget keeps it longer).
-  const typingCar = entry && now - entry.updatedAt < 10 * 60_000 ? snap?.cars.find((x) => x.id === entry.carId) : undefined;
-  if (entry && typingCar) {
-    const fit = typingFit(h, w, !typingCar.electric);
-    return fit ? (
-      <Typing entry={entry} car={typingCar} weather={weather} at={at} w={w} fit={fit} />
-    ) : (
-      <CheckinHomeWidget snap={snap} entry={entry} theme="light" height={height} width={width} />
-    );
-  }
-
   const car = currentCar(snap);
   const gauge = car ? oilGauge(car, c) : null;
 

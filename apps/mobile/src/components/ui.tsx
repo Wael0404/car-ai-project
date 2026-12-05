@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
-import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode, type Ref } from "react";
 import {
   ActivityIndicator,
   Animated,
@@ -13,6 +13,7 @@ import {
   TextInput,
   View,
   type StyleProp,
+  type TextInputInstance,
   type TextInputProps,
   type TextProps,
   type TextStyle,
@@ -327,8 +328,9 @@ export function Field({
   error,
   helper,
   icon,
+  ref,
   ...props
-}: TextInputProps & { label: string; error?: string | null; helper?: string; icon?: IconName }) {
+}: TextInputProps & { label: string; error?: string | null; helper?: string; icon?: IconName; ref?: Ref<TextInputInstance> }) {
   const t = useTheme();
   const [focused, setFocused] = useState(false);
   const borderColor = error ? t.danger : focused ? t.primary : t.inputBorder;
@@ -338,6 +340,7 @@ export function Field({
       <View style={[styles.input, { borderColor, backgroundColor: t.card, borderBottomWidth: focused || error ? 4 : 3 }]}>
         {icon ? <Ionicons name={icon} size={20} color={focused ? t.primary : t.muted} /> : null}
         <TextInput
+          ref={ref}
           placeholderTextColor={t.muted}
           accessibilityLabel={label}
           {...props}

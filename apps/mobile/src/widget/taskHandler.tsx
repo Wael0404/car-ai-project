@@ -52,11 +52,8 @@ async function handle(props: WidgetTaskHandlerProps) {
       break;
     case "ENTRY_START": {
       const carId = typeof data.carId === "string" ? data.carId : currentCar(snap)?.id;
-      if (carId) {
-        // From a box of "Ma voiture": the keypad types in that box (the check-in already begun goes on).
-        const begun = entry && entry.carId === carId ? entry : startEntry(carId);
-        entry = data.field === "km" || data.field === "fuel" ? selectField(begun, data.field) : begun;
-      }
+      // The check-in already begun for this car goes on.
+      if (carId) entry = entry && entry.carId === carId ? entry : startEntry(carId);
       break;
     }
     case "KEY":

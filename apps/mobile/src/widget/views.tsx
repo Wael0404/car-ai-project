@@ -20,7 +20,7 @@ export async function loadWidgetState(): Promise<WidgetState> {
 export function widgetViews(s: WidgetState, height: number, width: number, widgetName?: string) {
   if (widgetName === CAR_WIDGET_NAME) {
     // Always bright (see CarHomeWidget).
-    const car = <CarHomeWidget snap={s.snap} entry={s.entry} weather={s.weather ?? null} height={height} width={width} now={Date.now()} />;
+    const car = <CarHomeWidget snap={s.snap} weather={s.weather ?? null} height={height} width={width} now={Date.now()} />;
     return { light: car, dark: car };
   }
   return {
