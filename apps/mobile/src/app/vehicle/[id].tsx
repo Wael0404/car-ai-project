@@ -45,6 +45,8 @@ function CarPlaceholder({ color, height = 280 }: ComponentProps<typeof Car3DComp
 }
 
 type Tab = "entretien" | "conso" | "carnet" | "historique" | "fiche" | "reglages";
+const TABS: readonly Tab[] = ["entretien", "conso", "carnet", "historique", "fiche", "reglages"];
+const asTab = (s: string | undefined): Tab | undefined => TABS.find((x) => x === s);
 const CONFIDENCE: Record<"high" | "medium" | "low", TKey> = {
   high: "vehicle.specs.confidence.high",
   medium: "vehicle.specs.confidence.medium",
@@ -366,10 +368,16 @@ function SellEntry({ vehicleId }: { vehicleId: string }) {
   );
 }
 
-function Dashboard({ id }: { id: string }) {
+function Dashboard({ id, openTab }: { id: string; openTab?: Tab }) {
   const { data: v, isLoading, error, refetch } = useVehicle(id);
   const maintenance = useMaintenance(id, v?.status === "READY");
-  const [tab, setTab] = useState<Tab>("entretien");
+  const [tab, setTab] = useState<Tab>(openTab ?? "entretien");
+  // A link (the home-screen widget's shortcuts) can ask for a tab, also when the screen is already open.
+  const [askedTab, setAskedTab] = useState(openTab);
+  if (openTab !== askedTab) {
+    setAskedTab(openTab);
+    if (openTab) setTab(openTab);
+  }
   const [fixRequested, setFixRequested] = useState(false);
 
   if (!v && error) {
@@ -487,6 +495,6 @@ function Dashboard({ id }: { id: string }) {
 }
 
 export default function VehicleScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
-  return <RequireAuth>{id ? <Dashboard id={id} /> : null}</RequireAuth>;
+  const { id, tab } = useLocalSearchParams<{ id: string; tab?: string }>();
+  return <RequireAuth>{id ? <Dashboard id={id} openTab={asTab(tab)} /> : null}</RequireAuth>;
 }

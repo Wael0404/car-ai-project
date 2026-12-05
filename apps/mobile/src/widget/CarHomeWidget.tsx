@@ -128,7 +128,8 @@ const A11Y: Record<Shortcut, TKey> = {
 function shortcutAction(s: Shortcut, car: WidgetCar) {
   const id = encodeURIComponent(car.id);
   if (s === "next") return { clickAction: "NEXT_CAR" };
-  const uri = s === "checkin" ? `robicar://checkin?vehicleId=${id}` : s === "oil" ? `robicar://maintenance/${id}` : `robicar://vehicle/${id}`;
+  // The car's screen opens on its maintenance or its history tab (see app/vehicle/[id].tsx).
+  const uri = s === "checkin" ? `robicar://checkin?vehicleId=${id}` : `robicar://vehicle/${id}?tab=${s === "oil" ? "entretien" : "historique"}`;
   return { clickAction: "OPEN_URI", clickActionData: { uri } };
 }
 
