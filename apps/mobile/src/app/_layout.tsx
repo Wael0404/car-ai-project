@@ -27,6 +27,7 @@ import { t as tr } from "@/i18n";
 import { ApiError } from "@/lib/api";
 import { AuthProvider } from "@/lib/auth";
 import { useReminderLinks } from "@/lib/reminders";
+import { useAppUpdates } from "@/lib/updates";
 import { gameFont, useColorMode, useTheme } from "@/lib/theme";
 import { useWidgetCheckinSync } from "@/widget/native";
 
@@ -38,6 +39,8 @@ function AppStack() {
   useReminderLinks();
   // Check-ins typed on the phone widget are sent when the app opens.
   useWidgetCheckinSync();
+  // An update sent without reinstalling shows from the first opening.
+  useAppUpdates();
   return (
     <>
       <StatusBar style={mode === "dark" ? "light" : "dark"} />
