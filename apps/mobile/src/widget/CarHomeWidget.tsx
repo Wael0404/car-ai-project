@@ -329,28 +329,31 @@ const boxWidth = (w: number, n: number) => Math.floor(innerOf(w) / n) - 8;
 /* ------------------------------ Typing the check-in on this page ------------------------------ */
 
 interface TypingFit {
+  /** The time, the date and the weather (left out only when nothing else fits). */
+  clock: boolean;
   /** The car's row (name, mileage, this week's check-in). */
   car: boolean;
   /** Robi says what to type, or what is wrong. */
   robi: boolean;
-  /** 4: the phone's keypad (3 keys a row); 2: two rows of 6. */
-  rows: 2 | 4;
   keyH: number;
   timeSize: number;
 }
 
+/** Height of the phone's keypad: 4 rows of keys. */
+const keypadH = (keyH: number) => 4 * keyH + 3 * 4;
+
 /**
- * The boxes, the keypad and "Enregistrer" under the time: their sizes in
- * this widget, or null when they do not fit (the check-in form instead).
+ * The boxes, the phone's keypad and "Enregistrer" under the time: their
+ * sizes in this widget, or null when they do not fit (the check-in form instead).
  */
 function typingFit(h: number, w: number, fuelCar: boolean): TypingFit | null {
-  const clockMin = clockH(34);
-  let room = h - PAD - (GAP + INPUT_H) - (fuelCar ? GAP + MODE_H : 0) - GAP - (GAP + ACT_H);
-  const keysH = (k: { rows: number; keyH: number }) => k.rows * k.keyH + (k.rows - 1) * 4;
-  let keys: { rows: 2 | 4; keyH: number } = { rows: 2, keyH: 30 };
-  room -= keysH(keys);
-  if (room < clockMin) return null;
-  const fits = (need: number) => room - need >= clockMin;
+  let keyH = 30;
+  let room = h - PAD - (GAP + INPUT_H) - (fuelCar ? GAP + MODE_H : 0) - GAP - keypadH(keyH) - (GAP + ACT_H);
+  if (room < 0) return null;
+  // The time when it fits; the room left goes to it at the end.
+  const clock = room >= clockH(34);
+  const keep = clock ? clockH(34) : 0;
+  const fits = (need: number) => room - need >= keep;
   let robi = false;
   let car = false;
   // Most useful first: Robi's help, keys easy to touch, the car.
@@ -358,28 +361,22 @@ function typingFit(h: number, w: number, fuelCar: boolean): TypingFit | null {
     robi = true;
     room -= GAP + ROBI_H;
   }
-  if (fits(2 * 8)) {
-    keys = { rows: 2, keyH: 38 };
-    room -= 2 * 8;
+  if (fits(4 * 8)) {
+    keyH = 38;
+    room -= 4 * 8;
   }
   if (fits(GAP + CAR_H)) {
     car = true;
     room -= GAP + CAR_H;
   }
-  // The phone's keypad when it fits.
-  const grid = { rows: 4 as const, keyH: 42 };
-  if (room + keysH(keys) - keysH(grid) >= clockMin) {
-    room += keysH(keys) - keysH(grid);
-    keys = grid;
-  }
   // Bigger keys with what is left, keeping a big time.
-  const spare = room - clockH(48);
+  const spare = room - (clock ? clockH(48) : 0);
   if (spare > 0) {
-    const add = Math.min((keys.rows === 4 ? 52 : 46) - keys.keyH, Math.floor(spare / keys.rows));
-    keys = { ...keys, keyH: keys.keyH + add };
-    room -= add * keys.rows;
+    const add = Math.min(52 - keyH, Math.floor(spare / 4));
+    keyH += add;
+    room -= add * 4;
   }
-  return { car, robi, rows: keys.rows, keyH: keys.keyH, timeSize: timeFor(room, w) };
+  return { clock, car, robi, keyH, timeSize: timeFor(room, w) };
 }
 
 /** A box of the check-in: its label (or what is wrong), the number typed or a hint, the cursor when it is the one typed in. */
@@ -470,21 +467,17 @@ function ModeChips({ mode, inner }: { mode: EntryMode; inner: number }) {
   );
 }
 
-/** The keypad: like a phone's (1 2 3 at the top) when there is room, else two rows. */
-function Keypad({ rows, keyH, inner, onKm }: { rows: 2 | 4; keyH: number; inner: number; onKm: boolean }) {
-  const layout =
-    rows === 4
-      ? [
-          ["1", "2", "3"],
-          ["4", "5", "6"],
-          ["7", "8", "9"],
-          [",", "0", "del"],
-        ]
-      : [
-          ["1", "2", "3", "4", "5", "6"],
-          ["7", "8", "9", "0", ",", "del"],
-        ];
-  const keyW = Math.floor(inner / layout[0]!.length) - 6;
+/** The keypad, like a phone's: 1 2 3 at the top, 0 at the bottom. */
+const KEYPAD = [
+  ["1", "2", "3"],
+  ["4", "5", "6"],
+  ["7", "8", "9"],
+  [",", "0", "del"],
+];
+
+function Keypad({ keyH, inner, onKm }: { keyH: number; inner: number; onKm: boolean }) {
+  const layout = KEYPAD;
+  const keyW = Math.floor(inner / 3) - 6;
   const font = keyH >= 40 ? 22 : 18;
   return (
     <FlexWidget style={{ width: "match_parent", marginTop: GAP, flexDirection: "column" }}>
@@ -646,13 +639,13 @@ function Typing({ entry, car, weather, at, w, fit }: { entry: WidgetEntry; car: 
         justifyContent: "space-between",
       }}
     >
-      <TopRow at={at} timeSize={fit.timeSize} weather={weather} />
+      {fit.clock ? <TopRow at={at} timeSize={fit.timeSize} weather={weather} /> : null}
       {fit.car ? <CarRow car={car} gauge={null} open={false} /> : null}
       <FlexWidget style={{ width: "match_parent", flexDirection: "column" }}>
         <FlexWidget style={{ width: "match_parent", marginTop: GAP, flexDirection: "row" }}>{ordered(boxes)}</FlexWidget>
         {fuelCar ? <ModeChips mode={entry.mode} inner={inner} /> : null}
         {robi}
-        <Keypad rows={fit.rows} keyH={fit.keyH} inner={inner} onKm={entry.step === "km"} />
+        <Keypad keyH={fit.keyH} inner={inner} onKm={entry.step === "km"} />
         {actions}
       </FlexWidget>
     </FlexWidget>
