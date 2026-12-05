@@ -11,7 +11,7 @@ import { useAuth } from "@/lib/auth";
 import { vehicleTitle } from "@/lib/format";
 import type { CheckinStatus, Vehicle } from "@/lib/types";
 import { invalidateCar } from "@/lib/vehicles";
-import type { PendingCheckin } from "./entry";
+import type { PendingCheckin } from "./pending";
 import { CAR_WIDGET_NAME, loadPending, loadSnapshot, removePending, saveSnapshot, WIDGET_NAME, type WidgetSnapshot } from "./snapshot";
 import { loadPlace, refreshWeather, roundCoord, savePlace } from "./weather";
 
@@ -37,7 +37,7 @@ async function drawWidgets(names: string[]): Promise<boolean> {
       widgetName,
       renderWidget: async (info) => {
         found = true;
-        return widgetViews(await loadWidgetState(), info.height, info.width, widgetName);
+        return widgetViews(await loadWidgetState(), info.height, info.width);
       },
       widgetNotFound: () => {},
     });
@@ -90,14 +90,17 @@ async function updateWeatherPlace(): Promise<boolean> {
   return true;
 }
 
-/** Redraws the widgets already on the home screen (and, once per opening, the weather of "Ma voiture"). */
+// Both draw "Ma voiture": the old "Point de la semaine" too, on phones that still have it.
+const ALL_WIDGETS = [CAR_WIDGET_NAME, WIDGET_NAME];
+
+/** Redraws the widgets already on the home screen (and, once per opening, their weather). */
 async function refreshPhoneWidget() {
-  const carOnScreen = await drawWidgets([WIDGET_NAME, CAR_WIDGET_NAME]);
-  if (!carOnScreen || placeChecked) return;
+  const onScreen = await drawWidgets(ALL_WIDGETS);
+  if (!onScreen || placeChecked) return;
   placeChecked = true;
   const moved = await updateWeatherPlace().catch(() => false);
   await refreshWeather(moved);
-  await drawWidgets([CAR_WIDGET_NAME]);
+  await drawWidgets(ALL_WIDGETS);
 }
 
 /** Saves what the widget shows and redraws the widgets already on the home screen. */
@@ -136,7 +139,7 @@ export function usePhoneWidgetSync(cars: Vehicle[] | undefined, checkins: Checki
   }, [cars, checkins, lang]);
 }
 
-/* ------------------------ Check-ins typed on the widget ------------------------ */
+/* -------------------- Check-ins typed on the old widget -------------------- */
 
 let sending = false;
 
@@ -227,13 +230,13 @@ export function useWidgetCheckinSync() {
 }
 
 /**
- * Asks the phone to put the widget on its home screen (Android 8+, launcher
+ * Asks the phone to put "Ma voiture" on its home screen (Android 8+, launcher
  * permitting): the phone shows its own "add widget" dialog. False when not possible.
  */
 export async function pinPhoneWidget(): Promise<boolean> {
   if (!phoneWidgetsAvailable) return false;
   try {
-    return await widgetLib().requestPinWidget({ widgetName: WIDGET_NAME });
+    return await widgetLib().requestPinWidget({ widgetName: CAR_WIDGET_NAME });
   } catch {
     return false;
   }
