@@ -5,6 +5,7 @@ import rateLimit from "@fastify/rate-limit";
 import fastifyStatic from "@fastify/static";
 import Fastify, { type FastifyReply, type FastifyRequest } from "fastify";
 import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
 import { ZodError } from "zod";
 import { config, isProd } from "./config.js";
 import { prisma } from "./lib/db.js";
@@ -18,7 +19,13 @@ import { listingRoutes } from "./routes/listings.js";
 import { fuelRoutes } from "./routes/fuel.js";
 import { partnerRoutes } from "./routes/partners.js";
 import { adminRoutes } from "./routes/admin.js";
+import { adminDataRoutes } from "./routes/adminData.js";
 import { vehicleRoutes } from "./routes/vehicles.js";
+
+/** The admin website's files (apps/api/admin-web), next to src/ and dist/. */
+const ADMIN_WEB_DIR = fileURLToPath(new URL("../admin-web/", import.meta.url));
+const ADMIN_CSP =
+  "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 
 declare module "@fastify/jwt" {
   interface FastifyJWT {
@@ -106,6 +113,22 @@ export async function buildApp() {
   await app.register(fuelRoutes, { prefix: "/v1" });
   await app.register(partnerRoutes, { prefix: "/v1" });
   await app.register(adminRoutes, { prefix: "/v1" });
+  await app.register(adminDataRoutes, { prefix: "/v1" });
+
+  // The admin website (apps/api/admin-web): plain files, no outside scripts.
+  // Its own strict CSP (no inline script) replaces helmet's, which would
+  // upgrade the API calls to https on a local http server.
+  await app.register(fastifyStatic, {
+    root: ADMIN_WEB_DIR,
+    prefix: "/admin/",
+    decorateReply: false,
+    setHeaders: (res) => {
+      res.header("Content-Security-Policy", ADMIN_CSP);
+      res.header("Cache-Control", "no-cache");
+      res.header("Referrer-Policy", "no-referrer");
+    },
+  });
+  app.get("/admin", async (_req, reply) => reply.redirect("/admin/"));
 
   return app;
 }

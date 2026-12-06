@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { config } from "../config.js";
-import { isAdmin, requireAdmin } from "../lib/admin.js";
+import { adminEmail, requireAdmin } from "../lib/admin.js";
 import { prisma } from "../lib/db.js";
 import { couponCode, normalizeCoupon, PARTNER_SERVICES, PARTNER_STATUSES } from "../lib/partners.js";
 
@@ -36,8 +36,11 @@ const round = (n: number, d = 4) => Math.round(n * 10 ** d) / 10 ** d;
 export async function adminRoutes(app: FastifyInstance) {
   app.addHook("onRequest", app.authenticate);
 
-  /** Whether this account sees the admin pages (asked by the app's settings). */
-  app.get("/admin/me", async (req) => ({ isAdmin: await isAdmin(req.user.sub) }));
+  /** Whether this account sees the admin pages (asked by the app's settings and the admin website). */
+  app.get("/admin/me", async (req) => {
+    const email = await adminEmail(req.user.sub);
+    return email ? { isAdmin: true, email } : { isAdmin: false };
+  });
 
   /** Profitability over the last `days`: Claude's cost by task and by day, ads watched, tokens spent, users. */
   app.get("/admin/stats", { preHandler: requireAdmin }, async (req) => {
