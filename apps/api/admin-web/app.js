@@ -33,6 +33,8 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ESC[c]);
 const nf = new Intl.NumberFormat("fr-FR");
 const int = (n) => nf.format(n ?? 0);
 const usd = (n) => `${(n ?? 0).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: n && Math.abs(n) < 0.1 ? 4 : 2 })} $`;
+/** Dollars on a chart axis: more decimals for cents. */
+const dollars = (v) => (v === 0 ? "0" : `${v.toLocaleString("fr-FR", { maximumFractionDigits: v < 0.1 ? 3 : 2 })} $`);
 const dt = (iso) => (iso ? new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" }) : "—");
 const dtt = (iso) => (iso ? new Date(iso).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—");
 const dayShort = (d) => new Date(`${d}T12:00:00`).toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
@@ -440,12 +442,16 @@ async function pageOverview(main, _rest, live) {
       )}</div>
       <div class="card"><div class="card-head"><h2>Coût Claude par jour</h2><span class="chart-total">${usd(sum("aiCostUsd"))}</span></div>${barChart(
         s.map((r) => ({ label: r.day, values: [r.aiCostUsd] })),
-        { series: [{ name: "Coût", cls: "s1" }], fmt: (v) => (v === 0 ? "0" : `${v.toLocaleString("fr-FR", { maximumFractionDigits: v < 0.1 ? 3 : 2 })} $`) },
+        { series: [{ name: "Coût", cls: "s1" }], fmt: dollars },
       )}</div>
       <div class="card"><div class="card-head"><h2>Pubs regardées</h2><span class="chart-total">${int(sum("adsReal") + sum("adsTest"))}</span></div>${barChart(
         s.map((r) => ({ label: r.day, values: [r.adsReal, r.adsTest] })),
         { series: [{ name: "Réelles", cls: "s1" }, { name: "De test", cls: "s2" }] },
       )}</div>
+    </div>
+    <div class="grid two">
+      <div class="card"><div class="card-head"><h2>Clients qui coûtent le plus (Claude)</h2><a class="small" href="#/users" data-sort-link="cost">Tous</a></div>${topList(d.topCost, (u) => usd(u.aiCostUsd), (u) => `${int(u.aiCalls)} appels · résultat ${usd(u.marginUsd)}`)}</div>
+      <div class="card"><div class="card-head"><h2>Clients qui regardent le plus de pubs</h2><a class="small" href="#/users" data-sort-link="ads">Tous</a></div>${topList(d.topAds, (u) => int(u.adsReal + u.adsTest), (u) => `${int(u.adsReal)} réelles · AdMob ${usd(u.adRevenueUsd)}`)}</div>
     </div>
     <div class="grid two">
       <div class="card"><h2>Marques les plus suivies</h2>${hbars(d.vehicles.topMakes.map((m) => ({ label: m.make, n: m.n })))}</div>
@@ -462,23 +468,59 @@ async function pageOverview(main, _rest, live) {
     </div>`;
   bindPeriod(main);
   sizeBars(main);
+  for (const l of main.querySelectorAll("[data-sort-link]"))
+    l.addEventListener("click", () => {
+      userQuery.sort = l.dataset.sortLink;
+      userQuery.offset = 0;
+    });
+}
+
+/** A short ranking of owners, each line opening their page. */
+function topList(users, value, sub) {
+  if (!users.length) return `<p class="empty">Rien pour l'instant.</p>`;
+  return `<div class="feed">${users
+    .map((u) => `<div class="item"><div class="what"><a href="#/users/${esc(u.id)}">${esc(u.email)}</a><span class="muted">${esc(sub(u))}</span></div><b class="num">${esc(value(u))}</b></div>`)
+    .join("")}</div>`;
 }
 
 /* -------------------------------- Utilisateurs ------------------------------ */
 
-const userQuery = { q: "", offset: 0 };
+const USER_SORTS = [
+  ["recent", "Plus récents"],
+  ["cost", "Coût Claude"],
+  ["ads", "Pubs regardées"],
+  ["margin", "Résultat (pertes d'abord)"],
+  ["tokens", "Jetons utilisés"],
+  ["seen", "Dernière visite"],
+];
+const userQuery = { q: "", offset: 0, sort: "recent" };
+const money = (n) => `<span class="num ${n < 0 ? "neg-money" : n > 0 ? "pos" : ""}">${usd(n)}</span>`;
+
 async function pageUsers(main, rest, live) {
   if (rest[0]) return pageUser(main, rest[0], live);
   const limit = 50;
   const draw = async () => {
-    const d = await api(`/admin/users?limit=${limit}&offset=${userQuery.offset}${userQuery.q ? `&q=${encodeURIComponent(userQuery.q)}` : ""}`);
+    const qs = new URLSearchParams({ limit: String(limit), offset: String(userQuery.offset), sort: userQuery.sort });
+    if (userQuery.q) qs.set("q", userQuery.q);
+    const d = await api(`/admin/users?${qs}`);
     if (!live()) return;
+    main.querySelector("[data-ecpm]").textContent = `AdMob estimé à ${d.ecpmUsd} $ pour 1 000 pubs réelles (réglable dans « Jetons et pubs »).`;
     const box = main.querySelector("[data-list]");
     box.innerHTML = d.users.length
-      ? `<div class="table-wrap"><table><thead><tr><th>Email</th><th>Inscrit</th><th class="r">Jetons</th><th class="r">Voitures</th><th class="r">Points</th><th class="r">Annonces</th><th>Dernière visite</th></tr></thead><tbody>${d.users
+      ? `<div class="table-wrap"><table><thead><tr><th>Client</th><th class="r">Coût Claude</th><th class="r">Pubs</th><th class="r">AdMob estimé</th><th class="r">Résultat</th><th class="r">Jetons</th><th class="r">Voitures</th><th class="r">Points</th><th>Dernière visite</th></tr></thead><tbody>${d.users
           .map(
             (u) =>
-              `<tr class="link" data-href="#/users/${esc(u.id)}"><td>${userLink(u.id, u.email)}</td><td>${esc(dt(u.createdAt))}</td><td class="r num">${int(u.credits)}</td><td class="r num">${int(u.vehicles)}</td><td class="r num">${int(u.checkins)}</td><td class="r num">${int(u.listings)}</td><td>${esc(ago(u.lastSeen))}</td></tr>`,
+              `<tr class="link" data-href="#/users/${esc(u.id)}">
+                <td>${userLink(u.id, u.email)}<div class="small muted">inscrit le ${esc(dt(u.createdAt))}</div></td>
+                <td class="r num">${usd(u.aiCostUsd)}<div class="small muted">${int(u.aiCalls)} appels</div></td>
+                <td class="r num">${int(u.adsReal + u.adsTest)}<div class="small muted">${int(u.adsReal)} réelles</div></td>
+                <td class="r">${money(u.adRevenueUsd)}${u.adsTest ? `<div class="small muted">si réelles ${esc(usd(u.adRevenueIfRealUsd))}</div>` : ""}</td>
+                <td class="r">${money(u.marginUsd)}</td>
+                <td class="r num">${int(u.credits)}<div class="small muted">−${int(u.tokensSpent)} utilisés</div></td>
+                <td class="r num">${int(u.vehicles)}</td>
+                <td class="r num">${int(u.checkins)}</td>
+                <td>${esc(ago(u.lastSeen))}</td>
+              </tr>`,
           )
           .join("")}</tbody></table></div>${pager(d.total, userQuery.offset, limit)}`
       : `<p class="empty">Aucun compte trouvé.</p>`;
@@ -489,7 +531,16 @@ async function pageUsers(main, rest, live) {
     });
   };
   main.innerHTML = `<div class="page-head"><h1>Utilisateurs</h1></div>
-    <div class="card"><div class="toolbar"><input class="input" type="search" placeholder="Chercher un email…" value="${esc(userQuery.q)}" aria-label="Chercher un email" data-q></div><div data-list><p class="muted">Chargement…</p></div></div>`;
+    <div class="card">
+      <div class="toolbar">
+        <input class="input" type="search" placeholder="Chercher un email…" value="${esc(userQuery.q)}" aria-label="Chercher un email" data-q>
+        <label class="small muted">Trier par <select class="input" data-sort aria-label="Trier par">${USER_SORTS.map(
+          ([v, l]) => `<option value="${v}" ${userQuery.sort === v ? "selected" : ""}>${esc(l)}</option>`,
+        ).join("")}</select></label>
+      </div>
+      <p class="small muted" data-ecpm></p>
+      <div data-list><p class="muted">Chargement…</p></div>
+    </div>`;
   main.querySelector("[data-q]").addEventListener(
     "input",
     debounce((e) => {
@@ -498,6 +549,11 @@ async function pageUsers(main, rest, live) {
       draw();
     }),
   );
+  main.querySelector("[data-sort]").addEventListener("change", (e) => {
+    userQuery.sort = e.target.value;
+    userQuery.offset = 0;
+    draw();
+  });
   await draw();
 }
 
@@ -505,14 +561,36 @@ async function pageUser(main, id, live) {
   const d = await api(`/admin/users/${encodeURIComponent(id)}`);
   if (!live()) return;
   const u = d.user;
+  const sum = (k) => d.daily.reduce((t, r) => t + r[k], 0);
   main.innerHTML = `
     <div class="page-head"><a href="#/users" class="btn sm">← Utilisateurs</a><h1>${esc(u.email)}</h1></div>
     <div class="grid kpis">
-      ${kpi("Jetons", `<span data-credits>${int(u.credits)}</span>`, "solde actuel")}
+      ${kpi("Coût Claude", usd(u.aiCostUsd), `${int(u.aiCalls)} appels · ${int(u.aiSearches)} recherches web`)}
+      ${kpi("Pubs regardées", int(u.adsReal + u.adsTest), `${int(u.adsReal)} réelles · ${int(u.adsTest)} de test`)}
+      ${kpi("AdMob estimé", usd(u.adRevenueUsd), u.adsTest ? `si les pubs de test étaient réelles : ${esc(usd(u.adRevenueIfRealUsd))}` : `à ${esc(d.ecpmUsd)} $ pour 1 000 pubs`)}
+      ${kpi("Résultat", usd(u.marginUsd), "AdMob estimé − coût Claude", u.marginUsd < 0 ? "bad" : "good")}
+      ${kpi("Jetons", `<span data-credits>${int(u.credits)}</span>`, `+${int(u.tokensEarned)} gagnés · −${int(u.tokensSpent)} utilisés`)}
       ${kpi("Inscrit le", esc(dt(u.createdAt)), `dernière visite ${esc(ago(u.lastSeen))}`)}
-      ${kpi("Voitures", int(d.vehicles.length), `${int(d.vehicles.reduce((s, v) => s + v.checkins, 0))} points · ${int(d.vehicles.reduce((s, v) => s + v.services, 0))} entretiens`)}
-      ${kpi("Annonces", int(d.listings.length), `${int(d.listings.filter((l) => l.status === "PUBLISHED").length)} en ligne`)}
+      ${kpi("Voitures", int(u.vehicles), `${int(u.checkins)} points de la semaine`)}
+      ${kpi("Annonces et garages", int(u.listings), `${int(u.garageContacts)} contacts avec des garages partenaires`)}
     </div>
+    <div class="grid two">
+      <div class="card"><div class="card-head"><h2>Pubs regardées (30 j)</h2><span class="chart-total">${int(sum("adsReal") + sum("adsTest"))}</span></div>${barChart(
+        d.daily.map((r) => ({ label: r.day, values: [r.adsReal, r.adsTest] })),
+        { series: [{ name: "Réelles", cls: "s1" }, { name: "De test", cls: "s2" }], height: 160 },
+      )}</div>
+      <div class="card"><div class="card-head"><h2>Coût Claude (30 j)</h2><span class="chart-total">${usd(sum("aiCostUsd"))}</span></div>${barChart(
+        d.daily.map((r) => ({ label: r.day, values: [r.aiCostUsd] })),
+        { series: [{ name: "Coût", cls: "s1" }], height: 160, fmt: dollars },
+      )}</div>
+    </div>
+    <div class="card"><h2>Ce que ses actions ont coûté en Claude</h2>${
+      d.aiByTask.length
+        ? `<div class="table-wrap"><table><thead><tr><th>Tâche</th><th class="r">Fois</th><th class="r">Recherches web</th><th class="r">Coût</th></tr></thead><tbody>${d.aiByTask
+            .map((k) => `<tr><td>${esc(TASKS[k.task] ?? k.task)}</td><td class="r num">${int(k.runs)}</td><td class="r num">${int(k.searches)}</td><td class="r num"><b>${usd(k.costUsd)}</b></td></tr>`)
+            .join("")}</tbody></table></div>`
+        : `<p class="empty">Aucun coût enregistré pour ce compte (les coûts sont rattachés aux comptes depuis le 6 décembre 2026 ; un résultat déjà trouvé pour un autre compte ne coûte rien).</p>`
+    }</div>
     <div class="card"><h2>Offrir des jetons</h2><div class="toolbar"><input class="input" type="number" min="1" max="100" value="5" aria-label="Nombre de jetons" data-amount><button class="btn primary" data-gift>Offrir</button><span class="small muted" data-gift-note>Noté « Cadeau admin » dans son historique.</span></div></div>
     <div class="card"><h2>Voitures</h2>${
       d.vehicles.length
@@ -532,6 +610,14 @@ async function pageUser(main, id, live) {
                 `<tr><td>${esc([l.carMake, l.carModel, l.carYear].filter(Boolean).join(" ") || "—")}</td><td class="r num">${l.priceTnd != null ? `${int(l.priceTnd)} DT` : "—"}</td><td class="r num">${int(l.views)}</td><td>${chip(LISTING, l.status)}</td><td>${esc(dt(l.createdAt))}</td></tr>`,
             )
             .join("")}</tbody></table></div></div>`
+        : ""
+    }
+    ${
+      d.garageContacts.length || d.applications.length
+        ? `<div class="grid two">
+            ${d.garageContacts.length ? `<div class="card"><h2>Garages partenaires contactés</h2><div class="feed">${d.garageContacts.map((g) => `<div class="item"><div class="what">${esc(g.name)}</div><b class="num">${int(g.count)}</b></div>`).join("")}</div></div>` : ""}
+            ${d.applications.length ? `<div class="card"><h2>Demandes « Devenir partenaire »</h2><div class="feed">${d.applications.map((a) => `<div class="item"><div class="what">${esc(a.name)}<span class="muted">${esc(a.city)} · ${esc(dt(a.createdAt))}</span></div>${chip(PARTNER, a.status)}</div>`).join("")}</div></div>` : ""}
+          </div>`
         : ""
     }
     <div class="card"><h2>Historique des jetons</h2>${ledgerTable(d.credits.map((c) => ({ ...c, date: c.createdAt })), false)}</div>`;
@@ -789,6 +875,11 @@ async function pageTokens(main, _rest, live) {
         <dt>Une pub regardée</dt><dd>+${int(p.adReward)} jeton · ${int(p.maxAdsPerDay)} pubs max par jour</dd>
         <dt>Cadeau de bienvenue</dt><dd>${int(p.signupCredits)} jetons</dd>
       </dl><p class="small muted">Réglés dans apps/api/.env (CREDIT_COST_…, AD_REWARD_CREDITS, MAX_ADS_PER_DAY, SIGNUP_CREDITS).</p></div>
+      <div class="card"><h2>Gain AdMob par pub</h2>
+        <p class="small muted">Toutes les estimations du site (par client et au total) utilisent ce chiffre. Mettez celui de votre tableau de bord AdMob : l'« eCPM » des annonces avec récompense, en dollars.</p>
+        <div class="toolbar"><input class="input" type="number" min="0" max="100" step="0.01" value="${esc(o.config.ecpmUsd)}" aria-label="Dollars pour 1 000 pubs" data-ecpm-input><span class="small muted">$ pour 1 000 pubs</span><button class="btn primary" data-ecpm-save>Enregistrer</button></div>
+        <p class="small" data-ecpm-note></p>
+      </div>
       <div class="card"><h2>Par raison sur ${o.days} j</h2>${
         o.tokens.byReason.length
           ? `<div class="table-wrap"><table><thead><tr><th>Raison</th><th class="r">Fois</th><th class="r">Jetons</th></tr></thead><tbody>${o.tokens.byReason
@@ -801,6 +892,23 @@ async function pageTokens(main, _rest, live) {
       .map(([k, v]) => `<option value="${k}" ${ledgerQuery.reason === k ? "selected" : ""}>${esc(v)}</option>`)
       .join("")}</select></div><div data-list><p class="muted">Chargement…</p></div></div>`;
   bindPeriod(main);
+  main.querySelector("[data-ecpm-save]").addEventListener("click", async (e) => {
+    const v = Number(main.querySelector("[data-ecpm-input]").value);
+    const note = main.querySelector("[data-ecpm-note]");
+    if (!(v >= 0 && v <= 100)) {
+      note.textContent = "Entre 0 et 100.";
+      return;
+    }
+    e.target.disabled = true;
+    try {
+      await api("/admin/settings", { method: "PUT", body: { admobEcpmUsd: v } });
+      note.textContent = `✓ Enregistré : ${v} $ pour 1 000 pubs.`;
+    } catch (err) {
+      note.textContent = err.message;
+    } finally {
+      e.target.disabled = false;
+    }
+  });
   const draw = async () => {
     const d = await api(`/admin/ledger?limit=${limit}&offset=${ledgerQuery.offset}${ledgerQuery.reason ? `&reason=${ledgerQuery.reason}` : ""}`);
     if (!live()) return;
@@ -859,7 +967,7 @@ async function pageAi(main, _rest, live) {
     </div>
     <div class="card"><div class="card-head"><h2>Coût par jour</h2><span class="chart-total">${usd(t.aiCostUsd)}</span></div>${barChart(
       days.map((d) => ({ label: d, values: [byDay[d]?.costUsd ?? 0] })),
-      { series: [{ name: "Coût", cls: "s1" }], fmt: (v) => (v === 0 ? "0" : `${v.toLocaleString("fr-FR", { maximumFractionDigits: v < 0.1 ? 3 : 2 })} $`) },
+      { series: [{ name: "Coût", cls: "s1" }], fmt: dollars },
     )}</div>
     <div class="card"><h2>Par tâche</h2>${
       s.tasks.length

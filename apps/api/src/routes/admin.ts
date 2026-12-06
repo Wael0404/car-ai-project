@@ -1,8 +1,8 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { config } from "../config.js";
 import { adminEmail, requireAdmin } from "../lib/admin.js";
 import { prisma } from "../lib/db.js";
+import { getAdmobEcpm } from "../lib/settings.js";
 import { couponCode, normalizeCoupon, PARTNER_SERVICES, PARTNER_STATUSES } from "../lib/partners.js";
 
 const Days = z.object({ days: z.coerce.number().int().min(1).max(365).default(30) });
@@ -64,7 +64,8 @@ export async function adminRoutes(app: FastifyInstance) {
       prisma.garageLead.count({ where: { createdAt: { gte: since } } }),
     ]);
 
-    const perAd = config.ADMOB_ECPM_USD / 1000;
+    const ecpm = await getAdmobEcpm();
+    const perAd = ecpm / 1000;
     const count = (reason: string) => byReason.find((r) => r.reason === reason)?._count._all ?? 0;
     const adsReal = count("ad_reward");
     const adsTest = count("dev_reward");
@@ -76,7 +77,7 @@ export async function adminRoutes(app: FastifyInstance) {
 
     return {
       days,
-      ecpmUsd: config.ADMOB_ECPM_USD,
+      ecpmUsd: ecpm,
       totals: {
         aiCostUsd: round(aiCostUsd),
         aiRuns: byTask.reduce((s, t) => s + t._count._all, 0),

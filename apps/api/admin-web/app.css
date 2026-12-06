@@ -199,6 +199,7 @@ td.r, th.r { text-align: right; }
 tr.link { cursor: pointer; }
 tr.link:hover td { background: var(--surface-2); }
 .pos { color: var(--ok); font-weight: 700; }
+.neg-money { color: var(--bad); font-weight: 700; }
 .neg { color: var(--text); font-weight: 700; }
 .empty { color: var(--muted); padding: 20px 0; text-align: center; }
 .pager { display: flex; gap: 8px; align-items: center; justify-content: flex-end; margin-top: 12px; color: var(--muted); font-size: 13px; }

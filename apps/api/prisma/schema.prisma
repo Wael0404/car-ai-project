@@ -367,8 +367,19 @@ model AiUsage {
   outputTokens Int
   searches     Int
   costUsd      Float
+  /// The owner whose action started this work (null: not known, e.g. before 2026-12-06).
+  /// A result reused later by other owners costs nothing more.
+  userId       String?  @db.Uuid
 
   @@index([createdAt])
+  @@index([userId])
+}
+
+/// Settings the admin changes from the admin website (e.g. what AdMob pays).
+model AppSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
 }
 
 /// A garage that signed up with RobiCar: shown first to owners, with its

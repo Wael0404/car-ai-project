@@ -3,7 +3,7 @@
  * Runs as its own process, so slow research never blocks the API, and can be
  * scaled separately (more worker instances = more VINs researched in parallel).
  */
-import { Worker } from "bullmq";
+import { Worker, type Job } from "bullmq";
 import pino from "pino";
 import type { VehicleProfile } from "./agent/schema.js";
 import { AgentRefusalError, researchVehicle } from "./agent/vinAgent.js";
@@ -33,6 +33,13 @@ import { refundVehicleAnalyses } from "./lib/credits.js";
 import { logEventForVin } from "./lib/history.js";
 import { ensureIndicativePhotos } from "./lib/indicativePhotos.js";
 import { createQueueConnection } from "./lib/redis.js";
+import { asOwner } from "./lib/usage.js";
+
+/** A job's work runs on behalf of the owner who queued it: its Claude costs go on their account. */
+const owned =
+  <D extends { userId?: string | null }, R>(fn: (job: Job<D>) => Promise<R>) =>
+  (job: Job<D>) =>
+    asOwner(job.data.userId, () => fn(job));
 
 const log = pino({ name: "vin-worker" });
 
@@ -41,7 +48,7 @@ const withDeclaredYear = (p: VehicleProfile, year: number | null | undefined): V
 
 const worker = new Worker<VinJobData>(
   VIN_QUEUE,
-  async (job) => {
+  owned(async (job) => {
     const { vin, hints } = job.data;
     const spec = await prisma.vehicleSpec.findUnique({ where: { vin } });
     if (!spec || spec.status === "READY") return; // already done by another job
@@ -96,7 +103,7 @@ const worker = new Worker<VinJobData>(
       if (err instanceof AgentRefusalError) return; // retrying would not help
       throw err; // BullMQ retries with exponential backoff
     }
-  },
+  }),
   { connection: createQueueConnection(), concurrency: config.AGENT_CONCURRENCY },
 );
 
@@ -106,11 +113,11 @@ worker.on("failed", (job, err) => log.error({ vin: job?.data.vin, err: err.messa
 /** Fourth queue: part prices, looked up only when an owner opens an item. */
 const priceWorker = new Worker<PriceJobData>(
   PRICE_QUEUE,
-  async (job) => {
+  owned(async (job) => {
     const finalAttempt = job.attemptsMade + 1 >= (job.opts.attempts ?? 1);
     log.info({ key: job.data.key }, "Looking up part prices");
     await runPriceLookup(job.data, finalAttempt, log, new Date(job.timestamp));
-  },
+  }),
   { connection: createQueueConnection(), concurrency: 3 },
 );
 priceWorker.on("failed", (job, err) => log.error({ key: job?.data.key, err: err.message }, "Price job failed"));
@@ -118,7 +125,7 @@ priceWorker.on("failed", (job, err) => log.error({ key: job?.data.key, err: err.
 /** Fifth queue: part photos + references from the shop pages (no AI, free). */
 const priceEnrichWorker = new Worker<PriceEnrichJobData>(
   PRICE_ENRICH_QUEUE,
-  async (job) => runPriceEnrichment(job.data.key, log),
+  owned(async (job) => runPriceEnrichment(job.data.key, log)),
   { connection: createQueueConnection(), concurrency: 3 },
 );
 priceEnrichWorker.on("failed", (job, err) => log.error({ key: job?.data.key, err: err.message }, "Enrich job failed"));
@@ -126,11 +133,11 @@ priceEnrichWorker.on("failed", (job, err) => log.error({ key: job?.data.key, err
 /** Third queue: maintenance plan per car version (one cheap AI run each). */
 const maintenanceWorker = new Worker<MaintenanceJobData>(
   MAINTENANCE_QUEUE,
-  async (job) => {
+  owned(async (job) => {
     const finalAttempt = job.attemptsMade + 1 >= (job.opts.attempts ?? 1);
     log.info({ key: job.data.key }, "Building maintenance plan");
     await runMaintenancePlan(job.data, finalAttempt, log, new Date(job.timestamp));
-  },
+  }),
   { connection: createQueueConnection(), concurrency: 2 },
 );
 maintenanceWorker.on("failed", (job, err) => log.error({ key: job?.data.key, err: err.message }, "Maintenance job failed"));
@@ -138,22 +145,22 @@ maintenanceWorker.on("failed", (job, err) => log.error({ key: job?.data.key, err
 /** Selling a car: price estimate (web search) and the ad written by Robi. */
 const listingWorker = new Worker<ListingJobData>(
   LISTING_QUEUE,
-  async (job) => {
+  owned(async (job) => {
     const finalAttempt = job.attemptsMade + 1 >= (job.opts.attempts ?? 1);
     log.info({ listingId: job.data.listingId, task: job.data.task }, "Sale step");
     await runListingJob(job.data, finalAttempt, log, new Date(job.timestamp));
-  },
+  }),
   { connection: createQueueConnection(), concurrency: 3 },
 );
 listingWorker.on("failed", (job, err) => log.error({ listingId: job?.data.listingId, task: job?.data.task, err: err.message }, "Sale job failed"));
 
 const model3dWorker = new Worker<Model3DJobData>(
   MODEL3D_QUEUE,
-  async (job) => {
+  owned(async (job) => {
     const finalAttempt = job.attemptsMade + 1 >= (job.opts.attempts ?? 1);
     log.info({ key: job.data.key }, "Searching 3D model");
     await runModel3DSearch(job.data, finalAttempt, log);
-  },
+  }),
   { connection: createQueueConnection(), concurrency: 2 },
 );
 model3dWorker.on("failed", (job, err) => log.error({ key: job?.data.key, err: err.message }, "3D model job failed"));

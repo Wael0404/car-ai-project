@@ -11,6 +11,7 @@ import { config, isProd } from "./config.js";
 import { prisma } from "./lib/db.js";
 import { MODELS_DIR, SERVE_MODELS_LOCALLY } from "./lib/model3d.js";
 import { redis } from "./lib/redis.js";
+import { usageOwner } from "./lib/usage.js";
 import { authRoutes } from "./routes/auth.js";
 import { catalogRoutes } from "./routes/catalog.js";
 import { creditRoutes } from "./routes/credits.js";
@@ -70,9 +71,16 @@ export async function buildApp() {
   await app.register(rateLimit, { global: true, max: 120, timeWindow: "1 minute", redis });
   await app.register(jwt, { secret: config.JWT_SECRET });
 
+  // Each request gets its own "whose work is this" slot, filled once the
+  // session is checked: Claude costs during the request (and the jobs it
+  // queues) go on that owner's account (lib/usage.ts).
+  app.addHook("onRequest", (_req, _reply, done) => usageOwner.run({ userId: null }, done));
+
   app.decorate("authenticate", async (req: FastifyRequest, reply: FastifyReply) => {
     try {
       await req.jwtVerify();
+      const slot = usageOwner.getStore();
+      if (slot) slot.userId = req.user.sub;
     } catch {
       await reply.code(401).send({ error: "Non authentifié." });
     }
