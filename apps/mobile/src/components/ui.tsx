@@ -72,10 +72,13 @@ export function Screen({
   children,
   scroll = true,
   style,
+  refreshControl,
 }: {
   children: ReactNode;
   scroll?: boolean;
   style?: StyleProp<ViewStyle>;
+  /** Pull down to refresh (scrolling screens only). */
+  refreshControl?: ComponentProps<typeof ScrollView>["refreshControl"];
 }) {
   const t = useTheme();
   if (!scroll) {
@@ -89,7 +92,12 @@ export function Screen({
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
       <GameBackground />
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={[{ padding: space.lg, gap: space.lg, paddingBottom: space.xxl * 2 }, style]} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={[{ padding: space.lg, gap: space.lg, paddingBottom: space.xxl * 2 }, style]}
+        keyboardShouldPersistTaps="handled"
+        refreshControl={refreshControl}
+      >
         {children}
       </ScrollView>
     </View>

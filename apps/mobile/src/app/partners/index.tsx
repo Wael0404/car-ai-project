@@ -1,14 +1,14 @@
 import * as Location from "expo-location";
 import { router, type Href } from "expo-router";
 import { useEffect, useState } from "react";
-import { View } from "react-native";
+import { RefreshControl, View } from "react-native";
 import { PartnerCard } from "@/components/PartnerCard";
 import { RequireAuth } from "@/components/RequireAuth";
 import { RobotGuide } from "@/components/Robot";
 import { Button, Card, Screen, Skeleton, Txt } from "@/components/ui";
 import { t as tr } from "@/i18n";
 import { usePartners } from "@/lib/partners";
-import { space } from "@/lib/theme";
+import { space, useTheme } from "@/lib/theme";
 
 /** The phone's position, if the owner allowed it (asked only on "Trier par distance"). */
 function usePosition() {
@@ -33,10 +33,11 @@ function usePosition() {
 
 function PartnersList() {
   const { coords, ask, asked } = usePosition();
+  const t = useTheme();
   const partners = usePartners(coords);
   const list = partners.data?.garages ?? [];
   return (
-    <Screen>
+    <Screen refreshControl={<RefreshControl refreshing={partners.isRefetching} onRefresh={() => void partners.refetch()} tintColor={t.primary} />}>
       <RobotGuide mood="happy" compact>
         {tr("partners.intro")}
       </RobotGuide>

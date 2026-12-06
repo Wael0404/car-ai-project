@@ -8,12 +8,13 @@ export function usePartners(coords: { lat: number; lon: number } | null) {
   return useQuery({
     queryKey: ["partners", coords?.lat.toFixed(2), coords?.lon.toFixed(2)],
     queryFn: () => api.getPartners(coords),
-    staleTime: 10 * 60_000,
+    // A garage the admin just accepted must show at once: asked again each time the list opens.
+    refetchOnMount: "always",
   });
 }
 
 export function usePartner(id: string) {
-  return useQuery({ queryKey: ["partner", id], queryFn: () => api.getPartner(id), staleTime: 10 * 60_000 });
+  return useQuery({ queryKey: ["partner", id], queryFn: () => api.getPartner(id), refetchOnMount: "always" });
 }
 
 /** Counts a contact for the garage; never in the owner's way (a failure is ignored). */
