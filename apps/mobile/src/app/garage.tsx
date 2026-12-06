@@ -170,6 +170,27 @@ function MarketEntry() {
   );
 }
 
+/** Partner garages: RobiCar discounts near the owner. */
+function PartnersEntry() {
+  const t = useTheme();
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={`${tr("partners.entryTitle")}. ${tr("partners.entryText")}`} onPress={() => router.push("/partners" as Href)}>
+      {({ pressed }) => (
+        <Card tone="primary" style={[{ flexDirection: "row", alignItems: "center", gap: space.md }, sunk(pressed)]}>
+          <IconTile icon="ribbon" tone="card" size={50} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <Txt variant="heading">{tr("partners.entryTitle")}</Txt>
+            <Txt variant="caption" tone="muted">
+              {tr("partners.entryText")}
+            </Txt>
+          </View>
+          <Ionicons name={dirIcon("chevron-forward")} size={22} color={t.primary} />
+        </Card>
+      )}
+    </Pressable>
+  );
+}
+
 function GarageList() {
   const t = useTheme();
   const robi = useRobi();
@@ -281,7 +302,12 @@ function GarageList() {
               {cars.length === 0 ? null : widget.state === "added" ? <CheckinWidget cars={cars} /> : <WeeklyCheckinCard dueIds={dueIds} />}
             </View>
           }
-          ListFooterComponent={<MarketEntry />}
+          ListFooterComponent={
+            <View style={{ gap: space.lg }}>
+              <MarketEntry />
+              <PartnersEntry />
+            </View>
+          }
           renderItem={({ item, index }) => (
             <Appear index={index + 1}>
               <VehicleCard v={item} />

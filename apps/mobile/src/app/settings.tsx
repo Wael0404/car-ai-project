@@ -9,6 +9,8 @@ import { t as tr, type Lang, type TKey } from "@/i18n";
 import { useAuth } from "@/lib/auth";
 import { setHomeWidget, useHomeWidget } from "@/lib/homeWidget";
 import { phoneWidgetsAvailable, pinPhoneWidget } from "@/widget/native";
+import { useIsAdmin } from "@/lib/partners";
+import { router, type Href } from "expo-router";
 import { disableReminder, enableReminder, reminderWhen, useReminder } from "@/lib/reminders";
 import { space, useTheme, useThemePreference, type ThemePreference } from "@/lib/theme";
 
@@ -71,6 +73,46 @@ function HomeWidgetChoice() {
           </>
         ) : null}
       </Card>
+    </>
+  );
+}
+
+/** A row that opens a screen: icon, title, hint, chevron. */
+function LinkRow({ icon, title, hint, href }: { icon: IconName; title: string; hint: string; href: string }) {
+  const t = useTheme();
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={`${title}. ${hint}`} onPress={() => router.push(href as Href)} style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
+      <IconTile icon={icon} tone="primary" size={42} />
+      <View style={{ flex: 1 }}>
+        <Txt variant="bodyStrong">{title}</Txt>
+        <Txt variant="caption" tone="muted">
+          {hint}
+        </Txt>
+      </View>
+      <Ionicons name="chevron-forward" size={20} color={t.muted} />
+    </Pressable>
+  );
+}
+
+/** Partner garages (everyone), and the app owner's pages (profitability, garages to approve). */
+function PartnersAndAdmin() {
+  const admin = useIsAdmin();
+  return (
+    <>
+      <SectionTitle>{tr("partners.title")}</SectionTitle>
+      <Card style={{ gap: space.lg }}>
+        <LinkRow icon="ribbon" title={tr("partners.entryTitle")} hint={tr("partners.entryText")} href="/partners" />
+        <LinkRow icon="storefront" title={tr("partners.join")} hint={tr("partners.joinText")} href="/partners/apply" />
+      </Card>
+      {admin ? (
+        <>
+          <SectionTitle>{tr("admin.section")}</SectionTitle>
+          <Card style={{ gap: space.lg }}>
+            <LinkRow icon="stats-chart" title={tr("admin.stats")} hint={tr("admin.statsHint")} href="/admin" />
+            <LinkRow icon="shield-checkmark" title={tr("admin.partners")} hint={tr("admin.partnersHint")} href="/admin/partners" />
+          </Card>
+        </>
+      ) : null}
     </>
   );
 }
@@ -265,6 +307,7 @@ function SettingsScreen() {
 
       <HomeWidgetChoice />
       <ReminderChoice />
+      <PartnersAndAdmin />
 
       <SectionTitle>{tr("screens.settings.account")}</SectionTitle>
       <Button label={tr("screens.settings.signOut")} icon="log-out-outline" variant="danger" onPress={confirmSignOut} />

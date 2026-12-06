@@ -1,8 +1,10 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import pino from "pino";
+import { prisma } from "./db.js";
 
 /**
- * Logs what each Claude call really cost, so spending stays visible.
+ * Logs and stores what each Claude call really cost, so spending stays
+ * visible (the admin's "rentabilité" page reads AiUsage).
  * Prices in USD per million tokens (Claude API list prices, Nov 2026).
  */
 const PRICES: Record<string, { input: number; output: number; cacheRead: number }> = {
@@ -37,5 +39,9 @@ export function recordUsage(task: string, model: string, usages: Usage[]): numbe
   );
   const searches = usages.reduce((n, u) => n + (u.server_tool_use?.web_search_requests ?? 0), 0);
   log.info({ task, model, calls: usages.length, ...tokens, searches, costUsd: Number(cost.toFixed(4)) }, "Claude usage");
+  // Never slows down nor breaks the agent: a lost row only makes the page a little off.
+  void prisma.aiUsage
+    .create({ data: { task, model, calls: usages.length, inputTokens: tokens.input, outputTokens: tokens.output, searches, costUsd: cost } })
+    .catch((err: Error) => log.warn({ err: err.message, task }, "Claude usage not stored"));
   return cost;
 }

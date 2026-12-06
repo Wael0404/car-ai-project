@@ -492,3 +492,87 @@ export interface MarketListing extends MarketCard {
   /** The service book kept in the app: a trust signal for buyers. */
   service: { count: number; last: { name: string; date: string; km: number | null }[] };
 }
+
+/* ------------------------- Partner garages (garages conventionnés) ------------------------- */
+
+export const PARTNER_SERVICES = ["oil", "mechanics", "body", "tyres", "electric", "diagnosis", "aircon", "wash"] as const;
+export type PartnerService = (typeof PARTNER_SERVICES)[number];
+export type PartnerStatus = "pending" | "approved" | "rejected" | "paused";
+export type LeadKind = "call" | "whatsapp" | "route" | "coupon";
+
+/** A partner garage as owners see it. */
+export interface PartnerGarage {
+  id: string;
+  name: string;
+  phone: string;
+  whatsapp: string | null;
+  city: string;
+  address: string;
+  lat: number | null;
+  lon: number | null;
+  services: PartnerService[];
+  /** The advantage for RobiCar users, in the garage's words. */
+  offer: string;
+  hours: string | null;
+  description: string | null;
+  /** Null when the owner's or the garage's position is unknown. */
+  distanceKm?: number | null;
+  /** The owner's coupon at this garage (detail only), "ROBI-7K3Q9P". */
+  coupon?: string;
+}
+
+/** "Devenir partenaire": what a garage sends. */
+export interface PartnerApplication {
+  name: string;
+  contactName?: string;
+  phone: string;
+  whatsapp?: string;
+  city: string;
+  address: string;
+  lat?: number;
+  lon?: number;
+  services: PartnerService[];
+  offer: string;
+  hours?: string;
+  description?: string;
+}
+
+export interface MyPartnerApplication {
+  id: string;
+  name: string;
+  city: string;
+  status: PartnerStatus;
+  createdAt: string;
+}
+
+/** A partner garage on the admin's page: everything, with its contacts. */
+export interface AdminPartner extends PartnerGarage {
+  status: PartnerStatus;
+  contactName: string | null;
+  adminNote: string | null;
+  createdAt: string;
+  approvedAt: string | null;
+  leadsTotal: number;
+  leads30d: Partial<Record<LeadKind, number>>;
+}
+
+/** The admin's profitability page (GET /admin/stats). */
+export interface AdminStats {
+  days: number;
+  ecpmUsd: number;
+  totals: {
+    aiCostUsd: number;
+    aiRuns: number;
+    searches: number;
+    adsReal: number;
+    adsTest: number;
+    adRevenueUsd: number;
+    adRevenueIfRealUsd: number;
+    marginUsd: number;
+  };
+  tasks: { task: string; runs: number; costUsd: number; avgCostUsd: number; searches: number }[];
+  tokens: { reason: CreditReason; count: number; total: number }[];
+  daily: { day: string; costUsd: number; adsReal: number; adsTest: number }[];
+  users: { total: number; new: number; active: number };
+  partners: { pending: number; approved: number; leads: number };
+}

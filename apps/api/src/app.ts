@@ -16,6 +16,8 @@ import { creditRoutes } from "./routes/credits.js";
 import { garageRoutes } from "./routes/garages.js";
 import { listingRoutes } from "./routes/listings.js";
 import { fuelRoutes } from "./routes/fuel.js";
+import { partnerRoutes } from "./routes/partners.js";
+import { adminRoutes } from "./routes/admin.js";
 import { vehicleRoutes } from "./routes/vehicles.js";
 
 declare module "@fastify/jwt" {
@@ -102,6 +104,8 @@ export async function buildApp() {
   await app.register(creditRoutes, { prefix: "/v1" });
   await app.register(listingRoutes, { prefix: "/v1" });
   await app.register(fuelRoutes, { prefix: "/v1" });
+  await app.register(partnerRoutes, { prefix: "/v1" });
+  await app.register(adminRoutes, { prefix: "/v1" });
 
   return app;
 }

@@ -7,13 +7,14 @@ import * as common from "./common";
 import * as credits from "./credits";
 import * as fuel from "./fuel";
 import * as history from "./history";
+import * as partners from "./partners";
 import * as parts from "./parts";
 import * as screens from "./screens";
 import * as sell from "./sell";
 import * as ui from "./ui";
 import * as vehicle from "./vehicle";
 
-export const FR = { ...common.fr, ...screens.fr, ...vehicle.fr, ...history.fr, ...parts.fr, ...ui.fr, ...credits.fr, ...sell.fr, ...fuel.fr };
+export const FR = { ...common.fr, ...screens.fr, ...vehicle.fr, ...history.fr, ...parts.fr, ...ui.fr, ...credits.fr, ...sell.fr, ...fuel.fr, ...partners.fr };
 export const AR: { [K in keyof typeof FR]: string } = {
   ...common.ar,
   ...screens.ar,
@@ -24,6 +25,7 @@ export const AR: { [K in keyof typeof FR]: string } = {
   ...credits.ar,
   ...sell.ar,
   ...fuel.ar,
+  ...partners.ar,
 };
 
 export type TKey = keyof typeof FR;

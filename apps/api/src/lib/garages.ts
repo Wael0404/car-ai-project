@@ -46,7 +46,7 @@ async function overpass(query: string): Promise<unknown> {
 }
 const RADIUS_M = 10_000;
 
-function distanceKm(aLat: number, aLon: number, bLat: number, bLon: number): number {
+export function distanceKm(aLat: number, aLon: number, bLat: number, bLon: number): number {
   const r = 6371;
   const dLat = ((bLat - aLat) * Math.PI) / 180;
   const dLon = ((bLon - aLon) * Math.PI) / 180;

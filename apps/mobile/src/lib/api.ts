@@ -1,8 +1,15 @@
 import * as SecureStore from "expo-secure-store";
 import { t as tr } from "@/i18n";
 import type {
+  AdminPartner,
+  AdminStats,
   CatalogMake,
   Credits,
+  LeadKind,
+  MyPartnerApplication,
+  PartnerApplication,
+  PartnerGarage,
+  PartnerStatus,
   Garage,
   LockedPrices,
   Maintenance,
@@ -211,6 +218,23 @@ export const api = {
    * sent again after a lost answer, it does not grant a second token.
    */
   devReward: (id: string) => request<Credits>("/rewards/dev", { method: "POST", body: JSON.stringify({ id }), timeoutMs: 15_000 }),
+  /** Partner garages, nearest first when the position is given. */
+  getPartners: (coords: { lat: number; lon: number } | null) =>
+    request<{ garages: PartnerGarage[] }>(`/partners${coords ? `?lat=${coords.lat.toFixed(3)}&lon=${coords.lon.toFixed(3)}` : ""}`),
+  getPartner: (id: string) => request<{ garage: PartnerGarage }>(`/partners/${id}`),
+  /** The owner called, wrote, asked the way or showed the coupon (counted for the garage). */
+  partnerLead: (id: string, kind: LeadKind) => request<{ ok: true }>(`/partners/${id}/leads`, { method: "POST", body: JSON.stringify({ kind }) }),
+  applyPartner: (input: PartnerApplication) =>
+    request<{ application: { id: string; status: PartnerStatus } }>("/partners/apply", { method: "POST", body: JSON.stringify(input) }),
+  myPartnerApplications: () => request<{ applications: MyPartnerApplication[] }>("/partners/mine"),
+  /** Admin pages: whether this account sees them. */
+  adminMe: () => request<{ isAdmin: boolean }>("/admin/me"),
+  adminStats: (days: number) => request<AdminStats>(`/admin/stats?days=${days}`),
+  adminPartners: (status: PartnerStatus) => request<{ garages: AdminPartner[] }>(`/admin/partners?status=${status}`),
+  adminUpdatePartner: (id: string, input: { status?: PartnerStatus; adminNote?: string | null }) =>
+    request<{ garage: AdminPartner }>(`/admin/partners/${id}`, { method: "PATCH", body: JSON.stringify(input) }),
+  adminCheckCoupon: (id: string, code: string) =>
+    request<{ code: string; valid: boolean; firstShown: string | null }>(`/admin/partners/${id}/coupons/${encodeURIComponent(code)}`),
   getGarages: (lat: number, lon: number) =>
     request<{ garages: Garage[] }>(`/garages?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}`),
   getOilLog: (id: string) => request<OilLog>(`/vehicles/${id}/oil-log`),

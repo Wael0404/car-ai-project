@@ -353,3 +353,71 @@ model FuelNorm {
   createdAt DateTime   @default(now())
   updatedAt DateTime   @updatedAt
 }
+
+/// What each Claude call (or agent run) really cost: the admin's
+/// "rentabilité" page puts it next to the ads watched.
+model AiUsage {
+  id           String   @id @default(uuid()) @db.Uuid
+  createdAt    DateTime @default(now())
+  /// "price-research", "vin-extract"... (see recordUsage).
+  task         String
+  model        String
+  calls        Int
+  inputTokens  Int
+  outputTokens Int
+  searches     Int
+  costUsd      Float
+
+  @@index([createdAt])
+}
+
+/// A garage that signed up with RobiCar: shown first to owners, with its
+/// offer for RobiCar users ("-10 % sur la vidange"). Garages apply in the app
+/// ("Devenir partenaire") and an admin approves them. Free for now: the
+/// contacts it gets (GarageLead) are counted, to bill later.
+model PartnerGarage {
+  id          String       @id @default(uuid()) @db.Uuid
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  /// pending (waiting for the admin), approved (shown), rejected, paused.
+  status      String       @default("pending")
+  name        String
+  contactName String?
+  phone       String
+  whatsapp    String?
+  city        String
+  address     String
+  lat         Float?
+  lon         Float?
+  /// Keys: oil, mechanics, body, tyres, electric, diagnosis, aircon, wash.
+  services    String[]
+  /// The advantage for RobiCar users, in the garage's words.
+  offer       String
+  hours       String?
+  description String?
+  /// The RobiCar account that sent the application.
+  applicantId String?      @db.Uuid
+  /// Why it was rejected or paused (seen by the admin only).
+  adminNote   String?
+  approvedAt  DateTime?
+  leads       GarageLead[]
+
+  @@index([status])
+}
+
+/// An owner contacted a partner garage from the app (call, WhatsApp, route,
+/// coupon shown). One of each kind per owner, garage and day.
+model GarageLead {
+  id        String        @id @default(uuid()) @db.Uuid
+  createdAt DateTime      @default(now())
+  garageId  String        @db.Uuid
+  garage    PartnerGarage @relation(fields: [garageId], references: [id], onDelete: Cascade)
+  userId    String        @db.Uuid
+  /// call, whatsapp, route, coupon.
+  kind      String
+  /// "YYYY-MM-DD" (Tunis time).
+  day       String
+
+  @@unique([garageId, userId, kind, day])
+  @@index([garageId, createdAt])
+}

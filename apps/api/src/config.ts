@@ -41,23 +41,44 @@ const EnvSchema = z.object({
 
   /* Tokens (jetons) to use the AI agent. Tune with the real AdMob revenue. */
   /**
-   * Given once to every new account: 6 = add a car (2) and see the prices
+   * Given once to every new account: 7 = add a car (3) and see the prices
    * of two maintenance items (2 + 2) before any ad. Raising it later does not
    * change existing accounts (scripts/topup-signup-bonus.ts does, on purpose).
    */
-  SIGNUP_CREDITS: z.coerce.number().int().min(0).max(100).default(6),
-  /** Adding a car or analysing it again: AI analysis of the VIN (+ maintenance plan, photos). */
-  CREDIT_COST_VEHICLE: z.coerce.number().int().min(0).max(100).default(2),
+  SIGNUP_CREDITS: z.coerce.number().int().min(0).max(100).default(7),
+  /**
+   * Adding a car or analysing it again: AI analysis of the VIN (+ maintenance
+   * plan, photos). The dearest action (up to 6 paid web searches): 3 tokens.
+   * The prices below follow what each action costs in Claude (see the admin's
+   * "rentabilité" page) against what a rewarded ad earns.
+   */
+  CREDIT_COST_VEHICLE: z.coerce.number().int().min(0).max(100).default(3),
   /** Unlocking the shop prices of one maintenance item (AI price search). */
   CREDIT_COST_PRICES: z.coerce.number().int().min(0).max(100).default(2),
   /** Selling a car: price estimate from similar listings (web search). */
-  CREDIT_COST_ESTIMATE: z.coerce.number().int().min(0).max(100).default(2),
+  CREDIT_COST_ESTIMATE: z.coerce.number().int().min(0).max(100).default(3),
   /** Selling a car: the ad written by Robi from the car, its photos and its service book. */
   CREDIT_COST_AD: z.coerce.number().int().min(0).max(100).default(2),
   /** Tokens earned per rewarded ad watched to the end. */
   AD_REWARD_CREDITS: z.coerce.number().int().min(1).max(10).default(1),
   /** Rewarded ads per user and per day (limits abuse and ad fatigue). */
-  MAX_ADS_PER_DAY: z.coerce.number().int().min(0).max(100).default(10),
+  MAX_ADS_PER_DAY: z.coerce.number().int().min(0).max(100).default(15),
+  /**
+   * What AdMob pays per 1,000 rewarded ads watched (USD), to estimate the
+   * earnings on the admin's page: set it to the real figure from AdMob.
+   */
+  ADMOB_ECPM_USD: z.coerce.number().min(0).max(100).default(2),
+  /** Accounts (emails, comma-separated) that see the admin pages: profitability, partner garages to approve. */
+  ADMIN_EMAILS: z
+    .string()
+    .optional()
+    .default("")
+    .transform((v) =>
+      v
+        .split(",")
+        .map((e) => e.trim().toLowerCase())
+        .filter(Boolean),
+    ),
   /** Development only: lets the app grant itself a reward without a real ad (Expo Go). */
   ALLOW_DEV_REWARDS: z
     .string()

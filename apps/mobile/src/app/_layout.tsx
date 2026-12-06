@@ -89,6 +89,11 @@ function AppStack() {
         <Stack.Screen name="market/index" options={{ title: tr("market.title") }} />
         <Stack.Screen name="market/[id]" options={{ title: "" }} />
         <Stack.Screen name="checkin" options={{ title: tr("fuel.checkin.title") }} />
+        <Stack.Screen name="partners/index" options={{ title: tr("partners.title") }} />
+        <Stack.Screen name="partners/[id]" options={{ title: tr("partners.title") }} />
+        <Stack.Screen name="partners/apply" options={{ title: tr("partners.apply.title") }} />
+        <Stack.Screen name="admin/index" options={{ title: tr("admin.stats") }} />
+        <Stack.Screen name="admin/partners" options={{ title: tr("admin.partners") }} />
       </Stack>
       {/* "+1 💎, Robi est rechargé !" after a video, above every screen. */}
       <TokenRewardHost />

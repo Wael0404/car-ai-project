@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as Location from "expo-location";
-import { Stack, useLocalSearchParams } from "expo-router";
+import { router, Stack, useLocalSearchParams, type Href } from "expo-router";
 import { useEffect, useState } from "react";
 import { Linking, View } from "react-native";
 import { CATEGORY_ICON } from "@/components/MaintenanceSection";
@@ -16,6 +16,8 @@ import { tnd } from "@/lib/format";
 import { radius, space, useTheme } from "@/lib/theme";
 import type { Garage, LockedPrices, PartPrices } from "@/lib/types";
 import { useGarages, usePartPrices, useUnlockPrices } from "@/lib/vehicles";
+import { usePartners } from "@/lib/partners";
+import { PartnerCard } from "@/components/PartnerCard";
 
 /** What to type in Google Maps to find a garage doing this job. */
 const GARAGE_QUERY: Record<string, string> = {
@@ -236,6 +238,9 @@ function ItemScreen({ vehicleId, itemId }: { vehicleId: string; itemId: string }
   // "ask": not asked yet, explain first; "locating": permission given; "denied": refused.
   const [location, setLocation] = useState<"ask" | "locating" | "denied" | "blocked">("ask");
   const garages = useGarages(coords);
+  // RobiCar's partner garages come first, with their offer (nearest first once located).
+  const partners = usePartners(coords);
+  const topPartners = partners.data?.garages.slice(0, 2) ?? [];
 
   async function locate() {
     setLocation("locating");
@@ -319,6 +324,17 @@ function ItemScreen({ vehicleId, itemId }: { vehicleId: string; itemId: string }
       )}
 
       <SectionTitle>{tr("parts.section.where")}</SectionTitle>
+      {topPartners.length > 0 ? (
+        <>
+          <Txt variant="bodyStrong">{tr("partners.nearYou")}</Txt>
+          {topPartners.map((g) => (
+            <PartnerCard key={g.id} g={g} />
+          ))}
+          {(partners.data?.garages.length ?? 0) > topPartners.length ? (
+            <Button label={tr("partners.seeAll")} icon="ribbon-outline" variant="ghost" size="md" onPress={() => router.push("/partners" as Href)} />
+          ) : null}
+        </>
+      ) : null}
       <Button label={tr("parts.garages.openMaps")} icon="map-outline" onPress={() => Linking.openURL(mapsSearchUrl(query))} />
       <Txt variant="caption" tone="muted">
         {tr("parts.garages.mapsHint", { query })}
