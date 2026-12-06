@@ -1,8 +1,6 @@
 import * as SecureStore from "expo-secure-store";
 import { t as tr } from "@/i18n";
 import type {
-  AdminPartner,
-  AdminStats,
   CatalogMake,
   Credits,
   LeadKind,
@@ -227,14 +225,6 @@ export const api = {
   applyPartner: (input: PartnerApplication) =>
     request<{ application: { id: string; status: PartnerStatus } }>("/partners/apply", { method: "POST", body: JSON.stringify(input) }),
   myPartnerApplications: () => request<{ applications: MyPartnerApplication[] }>("/partners/mine"),
-  /** Admin pages: whether this account sees them. */
-  adminMe: () => request<{ isAdmin: boolean }>("/admin/me"),
-  adminStats: (days: number) => request<AdminStats>(`/admin/stats?days=${days}`),
-  adminPartners: (status: PartnerStatus) => request<{ garages: AdminPartner[] }>(`/admin/partners?status=${status}`),
-  adminUpdatePartner: (id: string, input: { status?: PartnerStatus; adminNote?: string | null }) =>
-    request<{ garage: AdminPartner }>(`/admin/partners/${id}`, { method: "PATCH", body: JSON.stringify(input) }),
-  adminCheckCoupon: (id: string, code: string) =>
-    request<{ code: string; valid: boolean; firstShown: string | null }>(`/admin/partners/${id}/coupons/${encodeURIComponent(code)}`),
   getGarages: (lat: number, lon: number) =>
     request<{ garages: Garage[] }>(`/garages?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}`),
   getOilLog: (id: string) => request<OilLog>(`/vehicles/${id}/oil-log`),

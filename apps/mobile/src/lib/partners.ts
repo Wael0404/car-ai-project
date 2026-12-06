@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
-import type { LeadKind, PartnerApplication, PartnerStatus } from "./types";
+import type { LeadKind, PartnerApplication } from "./types";
 
-/** Partner garages ("garages conventionnés RobiCar") and the admin pages. */
+/** Partner garages ("garages conventionnés RobiCar"); they are approved on the admin website. */
 
 export function usePartners(coords: { lat: number; lon: number } | null) {
   return useQuery({
@@ -30,27 +30,5 @@ export function useApplyPartner() {
   return useMutation({
     mutationFn: (input: PartnerApplication) => api.applyPartner(input),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["partners", "mine"] }),
-  });
-}
-
-/** Whether this account sees the admin pages (false while unknown or on error). */
-export function useIsAdmin() {
-  const q = useQuery({ queryKey: ["admin", "me"], queryFn: () => api.adminMe(), staleTime: 60 * 60_000 });
-  return q.data?.isAdmin === true;
-}
-
-export function useAdminStats(days: number) {
-  return useQuery({ queryKey: ["admin", "stats", days], queryFn: () => api.adminStats(days) });
-}
-
-export function useAdminPartners(status: PartnerStatus) {
-  return useQuery({ queryKey: ["admin", "partners", status], queryFn: () => api.adminPartners(status) });
-}
-
-export function useUpdatePartner() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: ({ id, status }: { id: string; status: PartnerStatus }) => api.adminUpdatePartner(id, { status }),
-    onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: ["admin"] }), qc.invalidateQueries({ queryKey: ["partners"] })]),
   });
 }

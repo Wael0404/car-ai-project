@@ -9,7 +9,6 @@ import { t as tr, type Lang, type TKey } from "@/i18n";
 import { useAuth } from "@/lib/auth";
 import { setHomeWidget, useHomeWidget } from "@/lib/homeWidget";
 import { phoneWidgetsAvailable, pinPhoneWidget } from "@/widget/native";
-import { useIsAdmin } from "@/lib/partners";
 import { router, type Href } from "expo-router";
 import { disableReminder, enableReminder, reminderWhen, useReminder } from "@/lib/reminders";
 import { space, useTheme, useThemePreference, type ThemePreference } from "@/lib/theme";
@@ -94,9 +93,8 @@ function LinkRow({ icon, title, hint, href }: { icon: IconName; title: string; h
   );
 }
 
-/** Partner garages (everyone), and the app owner's pages (profitability, garages to approve). */
-function PartnersAndAdmin() {
-  const admin = useIsAdmin();
+/** Partner garages: the list, and the form for garages that want to join. */
+function PartnersChoice() {
   return (
     <>
       <SectionTitle>{tr("partners.title")}</SectionTitle>
@@ -104,15 +102,6 @@ function PartnersAndAdmin() {
         <LinkRow icon="ribbon" title={tr("partners.entryTitle")} hint={tr("partners.entryText")} href="/partners" />
         <LinkRow icon="storefront" title={tr("partners.join")} hint={tr("partners.joinText")} href="/partners/apply" />
       </Card>
-      {admin ? (
-        <>
-          <SectionTitle>{tr("admin.section")}</SectionTitle>
-          <Card style={{ gap: space.lg }}>
-            <LinkRow icon="stats-chart" title={tr("admin.stats")} hint={tr("admin.statsHint")} href="/admin" />
-            <LinkRow icon="shield-checkmark" title={tr("admin.partners")} hint={tr("admin.partnersHint")} href="/admin/partners" />
-          </Card>
-        </>
-      ) : null}
     </>
   );
 }
@@ -307,7 +296,7 @@ function SettingsScreen() {
 
       <HomeWidgetChoice />
       <ReminderChoice />
-      <PartnersAndAdmin />
+      <PartnersChoice />
 
       <SectionTitle>{tr("screens.settings.account")}</SectionTitle>
       <Button label={tr("screens.settings.signOut")} icon="log-out-outline" variant="danger" onPress={confirmSignOut} />

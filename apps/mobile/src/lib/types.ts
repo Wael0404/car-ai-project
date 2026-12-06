@@ -544,35 +544,3 @@ export interface MyPartnerApplication {
   status: PartnerStatus;
   createdAt: string;
 }
-
-/** A partner garage on the admin's page: everything, with its contacts. */
-export interface AdminPartner extends PartnerGarage {
-  status: PartnerStatus;
-  contactName: string | null;
-  adminNote: string | null;
-  createdAt: string;
-  approvedAt: string | null;
-  leadsTotal: number;
-  leads30d: Partial<Record<LeadKind, number>>;
-}
-
-/** The admin's profitability page (GET /admin/stats). */
-export interface AdminStats {
-  days: number;
-  ecpmUsd: number;
-  totals: {
-    aiCostUsd: number;
-    aiRuns: number;
-    searches: number;
-    adsReal: number;
-    adsTest: number;
-    adRevenueUsd: number;
-    adRevenueIfRealUsd: number;
-    marginUsd: number;
-  };
-  tasks: { task: string; runs: number; costUsd: number; avgCostUsd: number; searches: number }[];
-  tokens: { reason: CreditReason; count: number; total: number }[];
-  daily: { day: string; costUsd: number; adsReal: number; adsTest: number }[];
-  users: { total: number; new: number; active: number };
-  partners: { pending: number; approved: number; leads: number };
-}
