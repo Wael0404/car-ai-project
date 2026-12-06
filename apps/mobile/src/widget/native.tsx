@@ -13,6 +13,7 @@ import type { CheckinStatus, Vehicle } from "@/lib/types";
 import { invalidateCar } from "@/lib/vehicles";
 import type { PendingCheckin } from "./pending";
 import { CAR_WIDGET_NAME, loadPending, loadSnapshot, removePending, saveSnapshot, type WidgetSnapshot } from "./snapshot";
+import { saveWidgetStyle, type WidgetStyleId } from "./styles";
 import { loadPlace, refreshWeather, roundCoord, savePlace } from "./weather";
 
 /**
@@ -98,6 +99,12 @@ async function refreshPhoneWidget() {
   const moved = await updateWeatherPlace().catch(() => false);
   await refreshWeather(moved);
   await drawWidgets([CAR_WIDGET_NAME]);
+}
+
+/** The owner chose another look for "Ma voiture" (settings): saved, and the widget on the home screen redrawn. */
+export async function setPhoneWidgetStyle(id: WidgetStyleId): Promise<void> {
+  await saveWidgetStyle(id);
+  if (phoneWidgetsAvailable) await drawWidgets([CAR_WIDGET_NAME]);
 }
 
 /** Saves what the widget shows and redraws the widgets already on the home screen. */

@@ -3,6 +3,7 @@ import type { WidgetTaskHandlerProps } from "react-native-android-widget";
 import { setCurrentLang } from "@/i18n";
 import { withPending } from "./pending";
 import { loadPending, loadSnapshot, nextCar, saveSnapshot } from "./snapshot";
+import { loadWidgetStyle } from "./styles";
 import { widgetViews } from "./views";
 import { loadWeather, refreshWeather } from "./weather";
 
@@ -34,7 +35,8 @@ async function handle(props: WidgetTaskHandlerProps) {
   const pending = await loadPending();
   // The weather is asked again (at most every 30 min) when Android redraws the widget, not on a tap.
   const weather = click ? await loadWeather() : await refreshWeather();
-  props.renderWidget(widgetViews({ snap: withPending(snap, pending), weather }, props.widgetInfo.height, props.widgetInfo.width));
+  const style = await loadWidgetStyle();
+  props.renderWidget(widgetViews({ snap: withPending(snap, pending), weather, style }, props.widgetInfo.height, props.widgetInfo.width));
 }
 
 // One action at a time: two quick taps on "next car" must not both start from the same car.

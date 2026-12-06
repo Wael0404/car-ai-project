@@ -19,6 +19,12 @@ const OPTIONS: { value: ThemePreference; label: TKey; hint: TKey; icon: IconName
   { value: "system", label: "screens.settings.theme.system", hint: "screens.settings.theme.systemHint", icon: "phone-portrait-outline" },
 ];
 
+// The looks of the phone widget: needs the widget library, only in the installed app (not in Expo Go).
+const WidgetStylePicker = phoneWidgetsAvailable
+  ? // eslint-disable-next-line @typescript-eslint/no-require-imports
+    (require("@/widget/StylePicker") as typeof import("@/widget/StylePicker")).WidgetStylePicker
+  : null;
+
 /** The "Point de la semaine" widget at the top of the home screen. */
 function HomeWidgetChoice() {
   const w = useHomeWidget();
@@ -46,6 +52,7 @@ function HomeWidgetChoice() {
         />
         {phoneWidgetsAvailable ? (
           <>
+            {WidgetStylePicker ? <WidgetStylePicker /> : null}
             <Txt variant="caption" tone="muted">
               {tr("fuel.phone.pinHint")}
             </Txt>

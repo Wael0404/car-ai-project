@@ -5,6 +5,7 @@ import { monthName } from "@/lib/format";
 import { ClockText } from "./ClockText";
 import { ROBI_SVG } from "./robi";
 import { currentCar, isDue, type WidgetCar, type WidgetSnapshot } from "./snapshot";
+import { DEFAULT_LOOK, type WidgetLook, type WidgetPalette } from "./styles";
 import { weatherLook, type Weather } from "./weather";
 
 /**
@@ -20,39 +21,15 @@ import { weatherLook, type Weather } from "./weather";
  * own keyboard (Android widgets cannot hold text fields, and the owner
  * does not want a keypad drawn in the widget).
  *
+ * Its colors (and how much it shows) come from the look the owner chose in
+ * the app's settings (see ./styles).
+ *
  * Only primitives of the widget library here (no React Native views, no hooks).
  */
 
 const SANS = "Inter_600SemiBold";
 const SANS_XB = "Inter_800ExtraBold";
 
-/** Always bright, even when the phone is in dark mode: the owner wants it clear. */
-const c = {
-  card: "#FFFFFF",
-  border: "#E2E8F0",
-  ink: "#0F172A",
-  text: "#1E293B",
-  sub: "#64748B",
-  faint: "#94A3B8",
-  line: "#EEF2F6",
-  track: "#E7EBF0",
-  good: "#16A34A",
-  soon: "#D97706",
-  late: "#DC2626",
-  btn: "#F1F5F9",
-  btnLine: "#E2E8F0",
-  icon: "#334155",
-  field: "#F8FAFC",
-  fieldBorder: "#CBD5E1",
-  accent: "#0E7C74",
-  todoBg: "#FEF3C7",
-  todoText: "#92400E",
-  doneBg: "#DCFCE7",
-  doneText: "#166534",
-  robiBg: "#E6F6F4",
-  dot: "#F59E0B",
-} satisfies Record<string, ColorProp>;
-type CarPalette = typeof c;
 
 /* ------------------------------ The car, drawn in its color ------------------------------ */
 
@@ -144,7 +121,7 @@ const start = () => (isRTL() ? "flex-end" : "flex-start");
 const align = () => (isRTL() ? "right" : "left");
 
 /** Oil left before the next oil change (1: just done, 0: due), its color and its words. */
-function oilGauge(car: WidgetCar, p: CarPalette): { left: number; color: ColorProp; text: string } | null {
+function oilGauge(car: WidgetCar, p: WidgetPalette): { left: number; color: ColorProp; text: string } | null {
   const oil = car.oil;
   if (!oil) return null;
   const late = oil.status === "overdue" || (oil.kmLeft !== null && oil.kmLeft <= 0);
@@ -184,13 +161,13 @@ function robiSays(car: WidgetCar | null, now: Date): { hello: string; text: stri
 }
 
 /** "À faire", "Fait ✓" or "Enregistré ✓": this week's check-in. */
-function StatusChip({ car }: { car: WidgetCar }) {
+function StatusChip({ car, p }: { car: WidgetCar; p: WidgetPalette }) {
   const due = isDue(car) && !car.pending;
   return (
-    <FlexWidget style={{ backgroundColor: due ? c.todoBg : c.doneBg, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4 }}>
+    <FlexWidget style={{ backgroundColor: due ? p.todoBg : p.doneBg, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4 }}>
       <TextWidget
         text={car.pending ? t("fuel.phone.saved") : due ? `⛽ ${t("fuel.phone.todo")}` : t("fuel.phone.done")}
-        style={{ fontFamily: SANS, fontSize: 12, color: due ? c.todoText : c.doneText }}
+        style={{ fontFamily: SANS, fontSize: 12, color: due ? p.todoText : p.doneText }}
       />
     </FlexWidget>
   );
@@ -209,15 +186,18 @@ const OIL_H = 18;
 const SHORT_H = 40;
 /** The room the time and the date take at this size. */
 const clockH = (size: number) => size * 1.3 + 24;
-/** The biggest time that fits this room (and the widget's width). */
-const timeFor = (room: number, w: number) => clamp(Math.floor((room - 24) / 1.3), 34, Math.min(60, Math.floor(w / 6.2)));
+/** The biggest time that fits this room (and the widget's width, shared with the weather unless it is centered alone). */
+const timeFor = (room: number, w: number, centered = false) =>
+  centered ? clamp(Math.floor((room - 24 - WEATHER_LINE_H) / 1.3), 34, Math.min(96, Math.floor(w / 3.6))) : clamp(Math.floor((room - 24) / 1.3), 34, Math.min(60, Math.floor(w / 6.2)));
+/** "Épuré": the weather on one line under the date. */
+const WEATHER_LINE_H = 20;
 /** The width inside the card's border and padding. */
 const innerOf = (w: number) => w - 30;
 
 /* ------------------------------------ Shared parts ------------------------------------ */
 
 /** The time in big and the date (live), the weather on the other side. */
-function TopRow({ at, timeSize, weather }: { at: Date; timeSize: number; weather: Weather | null }) {
+function TopRow({ at, timeSize, weather, p, preview, centered }: { at: Date; timeSize: number; weather: Weather | null; p: WidgetPalette; preview: boolean; centered: boolean }) {
   // Shown only where Android cannot draw the live clock (see ClockText).
   const time = `${two(at.getHours())}:${two(at.getMinutes())}`;
   const date = `${t(`fuel.day.${at.getDay() + 1}` as TKey)} ${at.getDate()} ${monthName(at.getMonth())}`;
@@ -228,30 +208,53 @@ function TopRow({ at, timeSize, weather }: { at: Date; timeSize: number; weather
         <FlexWidget style={{ flexDirection: "row", alignItems: "center" }}>
           {ordered([
             <TextWidget key="i" text={look.icon} style={{ fontSize: Math.round(timeSize * 0.55) }} />,
-            <TextWidget key="t" text={` ${Math.round(weather.tempC)}°`} style={{ fontFamily: SANS_XB, fontSize: Math.round(timeSize * 0.55), color: c.ink }} />,
+            <TextWidget key="t" text={` ${Math.round(weather.tempC)}°`} style={{ fontFamily: SANS_XB, fontSize: Math.round(timeSize * 0.55), color: p.ink }} />,
           ])}
         </FlexWidget>
-        <TextWidget text={t(look.label)} maxLines={1} style={{ fontFamily: SANS, fontSize: 12, color: c.sub }} />
+        <TextWidget text={t(look.label)} maxLines={1} style={{ fontFamily: SANS, fontSize: 12, color: p.sub }} />
         <TextWidget
           text={[weather.place, weather.maxC !== null && weather.minC !== null ? `${Math.round(weather.maxC)}° / ${Math.round(weather.minC)}°` : null].filter(Boolean).join(" · ")}
           maxLines={1}
-          style={{ fontFamily: SANS, fontSize: 11, color: c.faint }}
+          style={{ fontFamily: SANS, fontSize: 11, color: p.faint }}
         />
       </FlexWidget>
     ) : (
       <FlexWidget key="weather" style={{ width: 1, height: 1 }} />
     );
+  const textAlign = centered ? "center" : align();
+  const timeStyle = { width: "match_parent", fontSize: timeSize, fontWeight: "600", color: p.ink, textAlign } as const;
+  const dateStyle = { width: "match_parent", fontSize: 15, fontWeight: "500", color: p.sub, textAlign } as const;
+  // The app's preview cannot show the live clock (Android draws it on the home screen only): plain text there.
   const clock = (
-    <FlexWidget key="clock" style={{ flex: 1, flexDirection: "column", alignItems: start() }}>
-      <ClockText text={time} format24="HH:mm" format12="h:mm" allowFontScaling={false} maxLines={1} style={{ width: "match_parent", fontSize: timeSize, fontWeight: "600", color: c.ink, textAlign: align() }} />
-      <ClockText text={date} format24="EEEE d MMMM" format12="EEEE d MMMM" allowFontScaling={false} maxLines={1} style={{ width: "match_parent", fontSize: 15, fontWeight: "500", color: c.sub, textAlign: align() }} />
+    <FlexWidget key="clock" style={{ ...(centered ? { width: "match_parent" } : { flex: 1 }), flexDirection: "column", alignItems: centered ? "center" : start() }}>
+      {preview ? (
+        <TextWidget text={time} allowFontScaling={false} maxLines={1} style={{ ...timeStyle, fontFamily: SANS }} />
+      ) : (
+        <ClockText text={time} format24="HH:mm" format12="h:mm" allowFontScaling={false} maxLines={1} style={timeStyle} />
+      )}
+      {preview ? (
+        <TextWidget text={date} allowFontScaling={false} maxLines={1} style={{ ...dateStyle, fontFamily: SANS }} />
+      ) : (
+        <ClockText text={date} format24="EEEE d MMMM" format12="EEEE d MMMM" allowFontScaling={false} maxLines={1} style={dateStyle} />
+      )}
     </FlexWidget>
   );
+  if (centered) {
+    // "Épuré": the clock alone in big, the weather on one line under the date.
+    const line = weather && look ? [`${look.icon} ${Math.round(weather.tempC)}°`, t(look.label), weather.place].filter(Boolean).join(" · ") : null;
+    return (
+      <FlexWidget style={{ width: "match_parent", flexDirection: "column", alignItems: "center" }}>
+        {clock}
+        {line ? <TextWidget text={line} maxLines={1} truncate="END" style={{ fontFamily: SANS, fontSize: 13, color: p.faint, marginTop: 2 }} /> : null}
+      </FlexWidget>
+    );
+  }
   return <FlexWidget style={{ width: "match_parent", flexDirection: "row", alignItems: "center" }}>{ordered([clock, weatherBlock])}</FlexWidget>;
 }
 
 /** The car drawn in its color, its name and mileage, this week's check-in, and the oil gauge under it. */
-function CarRow({ car, gauge, open }: { car: WidgetCar; gauge: ReturnType<typeof oilGauge>; open: boolean }) {
+function CarRow({ car, gauge, open, look }: { car: WidgetCar; gauge: ReturnType<typeof oilGauge>; open: boolean; look: WidgetLook }) {
+  const p = look.palette;
   return (
     <FlexWidget
       {...(open ? { clickAction: "OPEN_URI", clickActionData: { uri: `robicar://vehicle/${encodeURIComponent(car.id)}` } } : {})}
@@ -259,23 +262,23 @@ function CarRow({ car, gauge, open }: { car: WidgetCar; gauge: ReturnType<typeof
     >
       <FlexWidget style={{ width: "match_parent", height: CAR_H, flexDirection: "row", alignItems: "center" }}>
         {ordered([
-          <SvgWidget key="pic" svg={carSvg(car.color, false)} style={{ width: 96, height: 37 }} />,
+          <SvgWidget key="pic" svg={carSvg(car.color, !!look.dark)} style={{ width: 96, height: 37 }} />,
           <FlexWidget key="words" style={{ flex: 1, flexDirection: "column", alignItems: start(), marginHorizontal: 10 }}>
-            <TextWidget text={car.name} maxLines={1} truncate="END" style={{ fontFamily: SANS, fontSize: 13, color: c.sub, textAlign: align() }} />
+            <TextWidget text={car.name} maxLines={1} truncate="END" style={{ fontFamily: SANS, fontSize: 13, color: p.sub, textAlign: align() }} />
             <TextWidget
               text={car.mileageKm !== null ? t("unit.km", { n: num(car.mileageKm) }) : "—"}
               maxLines={1}
               allowFontScaling={false}
-              style={{ fontFamily: SANS_XB, fontSize: 19, color: c.ink, textAlign: align() }}
+              style={{ fontFamily: SANS_XB, fontSize: 19, color: p.ink, textAlign: align() }}
             />
           </FlexWidget>,
-          <StatusChip key="chip" car={car} />,
+          <StatusChip key="chip" car={car} p={p} />,
         ])}
       </FlexWidget>
       {gauge ? (
         <FlexWidget style={{ width: "match_parent", height: OIL_H, flexDirection: "row", alignItems: "center" }}>
           {ordered([
-            <FlexWidget key="bar" style={{ width: 96, height: 6, borderRadius: 3, backgroundColor: c.track, flexDirection: "row", justifyContent: start() }}>
+            <FlexWidget key="bar" style={{ width: 96, height: 6, borderRadius: 3, backgroundColor: p.track, flexDirection: "row", justifyContent: start() }}>
               <FlexWidget style={{ width: Math.max(6, Math.round(96 * gauge.left)), height: 6, borderRadius: 3, backgroundColor: gauge.color }} />
             </FlexWidget>,
             <FlexWidget key="txt" style={{ flex: 1, flexDirection: "row", justifyContent: start(), marginHorizontal: 10 }}>
@@ -292,7 +295,7 @@ function CarRow({ car, gauge, open }: { car: WidgetCar; gauge: ReturnType<typeof
 const checkinUri = (car: WidgetCar, field: "km" | "fuel") => `robicar://checkin?vehicleId=${encodeURIComponent(car.id)}&focus=${field}&from=widget`;
 
 /** A box that looks like a text field: touching it opens the check-in on that box, with the phone's keyboard. */
-function InputBox({ car, field, label, hint, width, height }: { car: WidgetCar; field: "km" | "fuel"; label: string; hint: string; width: number; height: number }) {
+function InputBox({ car, field, label, hint, width, height, p }: { car: WidgetCar; field: "km" | "fuel"; label: string; hint: string; width: number; height: number; p: WidgetPalette }) {
   return (
     <FlexWidget
       clickAction="OPEN_URI"
@@ -301,10 +304,10 @@ function InputBox({ car, field, label, hint, width, height }: { car: WidgetCar; 
       style={{
         width,
         height,
-        backgroundColor: c.field,
+        backgroundColor: p.field,
         borderRadius: 14,
         borderWidth: 2,
-        borderColor: c.fieldBorder,
+        borderColor: p.fieldBorder,
         paddingHorizontal: 12,
         flexDirection: "column",
         justifyContent: "center",
@@ -312,8 +315,8 @@ function InputBox({ car, field, label, hint, width, height }: { car: WidgetCar; 
         marginHorizontal: 4,
       }}
     >
-      <TextWidget text={label} maxLines={1} truncate="END" style={{ fontFamily: SANS, fontSize: 12, color: c.sub, textAlign: align() }} />
-      <TextWidget text={hint} maxLines={1} truncate="END" style={{ fontFamily: SANS, fontSize: 15, color: c.accent, textAlign: align() }} />
+      <TextWidget text={label} maxLines={1} truncate="END" style={{ fontFamily: SANS, fontSize: 12, color: p.sub, textAlign: align() }} />
+      <TextWidget text={hint} maxLines={1} truncate="END" style={{ fontFamily: SANS, fontSize: 15, color: p.accent, textAlign: align() }} />
     </FlexWidget>
   );
 }
@@ -329,9 +332,15 @@ export function CarHomeWidget({
   height = 0,
   width = 0,
   now,
+  look = DEFAULT_LOOK,
+  preview = false,
 }: {
   /** When it is drawn (ms). */
   now: number;
+  /** The owner's choice of colors and contents (see ./styles). */
+  look?: WidgetLook;
+  /** Drawn inside the app (the style chooser): no live clock there. */
+  preview?: boolean;
   /** The cars, with the check-ins waiting on the phone (see withPending). */
   snap: WidgetSnapshot | null;
   weather?: Weather | null;
@@ -343,7 +352,8 @@ export function CarHomeWidget({
   const h = height || 300;
   const at = new Date(now);
   const car = currentCar(snap);
-  const gauge = car ? oilGauge(car, c) : null;
+  const p = look.palette;
+  const gauge = car ? oilGauge(car, p) : null;
 
   // What fits, most useful first: the clock, the boxes, the car, Robi, the oil line, the shortcuts.
   let room = h - PAD;
@@ -355,13 +365,13 @@ export function CarHomeWidget({
     }
   };
   if (car) {
-    take("inputs", GAP + INPUT_H);
+    if (!look.simple) take("inputs", GAP + INPUT_H);
     take("car", GAP + CAR_H);
   }
-  take("robi", GAP + ROBI_H);
+  if (!look.simple) take("robi", GAP + ROBI_H);
   if (gauge && parts.car) take("oil", OIL_H);
   if (car) take("shortcuts", GAP + SHORT_H, clockH(52));
-  const timeSize = timeFor(room, w);
+  const timeSize = timeFor(room, w, !!look.simple);
 
   const inputs =
     car && parts.inputs ? (
@@ -375,22 +385,23 @@ export function CarHomeWidget({
             hint={car.mileageKm ? t("fuel.car.kmLast", { km: num(car.mileageKm) }) : t("fuel.car.tap")}
             width={boxWidth(w, car.electric ? 1 : 2)}
             height={INPUT_H}
+            p={p}
           />,
           ...(car.electric
             ? []
-            : [<InputBox key="fuel" car={car} field="fuel" label={t("fuel.car.fuel")} hint={t("fuel.car.fuelHint")} width={boxWidth(w, 2)} height={INPUT_H} />]),
+            : [<InputBox key="fuel" car={car} field="fuel" label={t("fuel.car.fuel")} hint={t("fuel.car.fuelHint")} width={boxWidth(w, 2)} height={INPUT_H} p={p} />]),
         ])}
       </FlexWidget>
     ) : null;
 
   const says = robiSays(car, at);
   const robi = parts.robi ? (
-    <FlexWidget key="robi" clickAction="OPEN_APP" style={{ width: "match_parent", height: ROBI_H, marginTop: GAP, backgroundColor: c.robiBg, borderRadius: 14, paddingHorizontal: 8, flexDirection: "row", alignItems: "center" }}>
+    <FlexWidget key="robi" clickAction="OPEN_APP" style={{ width: "match_parent", height: ROBI_H, marginTop: GAP, backgroundColor: p.robiBg, borderRadius: 14, paddingHorizontal: 8, flexDirection: "row", alignItems: "center" }}>
       {ordered([
         <SvgWidget key="face" svg={ROBI_SVG} style={{ width: 28, height: 28 }} />,
         <FlexWidget key="txt" style={{ flex: 1, flexDirection: "column", alignItems: start(), marginHorizontal: 8 }}>
-          <TextWidget text={`${says.hello} 👋`} maxLines={1} style={{ fontFamily: SANS_XB, fontSize: 12, color: c.accent, textAlign: align() }} />
-          <TextWidget text={says.text} maxLines={1} truncate="END" style={{ fontFamily: SANS, fontSize: 12, color: c.text, textAlign: align() }} />
+          <TextWidget text={`${says.hello} 👋`} maxLines={1} style={{ fontFamily: SANS_XB, fontSize: 12, color: p.accent, textAlign: align() }} />
+          <TextWidget text={says.text} maxLines={1} truncate="END" style={{ fontFamily: SANS, fontSize: 12, color: p.text, textAlign: align() }} />
         </FlexWidget>,
       ])}
     </FlexWidget>
@@ -401,15 +412,15 @@ export function CarHomeWidget({
   const shortcuts: Shortcut[] = ["checkin", "oil", "car", ...(many ? (["next"] as const) : [])];
   const shortcutRow =
     car && parts.shortcuts ? (
-      <FlexWidget key="shortcuts" style={{ width: "match_parent", height: SHORT_H, marginTop: GAP, backgroundColor: c.btn, borderRadius: 14, flexDirection: "row", alignItems: "center" }}>
+      <FlexWidget key="shortcuts" style={{ width: "match_parent", height: SHORT_H, marginTop: GAP, backgroundColor: p.btn, borderRadius: 14, flexDirection: "row", alignItems: "center" }}>
         {ordered(
           shortcuts.flatMap((s, i) => [
-            ...(i > 0 ? [<FlexWidget key={`line-${s}`} style={{ width: 1, height: 18, backgroundColor: c.btnLine }} />] : []),
+            ...(i > 0 ? [<FlexWidget key={`line-${s}`} style={{ width: 1, height: 18, backgroundColor: p.btnLine }} />] : []),
             <FlexWidget key={s} {...shortcutAction(s, car)} accessibilityLabel={t(A11Y[s])} style={{ flex: 1, height: SHORT_H, alignItems: "center", justifyContent: "center", borderRadius: 14 }}>
               <FlexWidget style={{ flexDirection: "row", alignItems: "flex-start" }}>
-                <SvgWidget svg={iconSvg(s, c.icon)} style={{ width: 20, height: 20 }} />
+                <SvgWidget svg={iconSvg(s, p.icon)} style={{ width: 20, height: 20 }} />
                 {/* The week's check-in is waiting: a dot on its pump. */}
-                {s === "checkin" && due ? <FlexWidget style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: c.dot }} /> : null}
+                {s === "checkin" && due ? <FlexWidget style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: p.dot }} /> : null}
               </FlexWidget>
             </FlexWidget>,
           ]),
@@ -423,17 +434,18 @@ export function CarHomeWidget({
       style={{
         height: "match_parent",
         width: "match_parent",
-        backgroundColor: c.card,
+        backgroundColor: p.card,
+        ...(look.gradient ? { backgroundGradient: look.gradient } : {}),
         borderRadius: 26,
         borderWidth: 1,
-        borderColor: c.border,
+        borderColor: p.border,
         padding: 14,
         flexDirection: "column",
         justifyContent: "space-between",
       }}
     >
-      <TopRow at={at} timeSize={timeSize} weather={weather} />
-      {car && parts.car ? <CarRow car={car} gauge={parts.oil ? gauge : null} open /> : null}
+      <TopRow at={at} timeSize={timeSize} weather={weather} p={p} preview={preview} centered={!!look.simple} />
+      {car && parts.car ? <CarRow car={car} gauge={parts.oil ? gauge : null} open look={look} /> : null}
       {inputs}
       {robi}
       {shortcutRow}
