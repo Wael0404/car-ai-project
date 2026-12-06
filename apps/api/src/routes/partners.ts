@@ -95,11 +95,8 @@ export async function partnerRoutes(app: FastifyInstance) {
     const { kind } = Lead.parse(req.body);
     const garage = await prisma.partnerGarage.findFirst({ where: { id, status: "approved" }, select: { id: true } });
     if (!garage) return reply.code(404).send({ error: "Garage introuvable." });
-    await prisma.garageLead.upsert({
-      where: { garageId_userId_kind_day: { garageId: id, userId: req.user.sub, kind, day: tunisDay() } },
-      create: { garageId: id, userId: req.user.sub, kind, day: tunisDay() },
-      update: {},
-    });
+    // Once a day per kind; taps sent together must not fail on the unique key.
+    await prisma.garageLead.createMany({ data: [{ garageId: id, userId: req.user.sub, kind, day: tunisDay() }], skipDuplicates: true });
     return { ok: true };
   });
 
@@ -112,26 +109,31 @@ export async function partnerRoutes(app: FastifyInstance) {
     if (!phone) return reply.code(400).send({ error: "Numéro de téléphone invalide.", code: "PHONE" });
     const whatsapp = a.whatsapp ? normalizePhone(a.whatsapp) : null;
     if (a.whatsapp && !whatsapp) return reply.code(400).send({ error: "Numéro WhatsApp invalide.", code: "WHATSAPP" });
-    const waiting = await prisma.partnerGarage.count({ where: { applicantId: req.user.sub, status: "pending" } });
-    if (waiting >= MAX_PENDING) return reply.code(429).send({ error: "Vous avez déjà des demandes en attente.", code: "TOO_MANY" });
-    const garage = await prisma.partnerGarage.create({
-      data: {
-        name: a.name,
-        contactName: a.contactName,
-        phone,
-        whatsapp,
-        city: a.city,
-        address: a.address,
-        lat: a.lat ?? null,
-        lon: a.lon ?? null,
-        services: a.services,
-        offer: a.offer,
-        hours: a.hours,
-        description: a.description,
-        applicantId: req.user.sub,
-      },
-      select: { id: true, status: true },
+    // Count and create under one lock per account: applications sent together cannot pass the limit.
+    const garage = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${`partner-apply:${req.user.sub}`}))`;
+      const waiting = await tx.partnerGarage.count({ where: { applicantId: req.user.sub, status: "pending" } });
+      if (waiting >= MAX_PENDING) return null;
+      return tx.partnerGarage.create({
+        data: {
+          name: a.name,
+          contactName: a.contactName,
+          phone,
+          whatsapp,
+          city: a.city,
+          address: a.address,
+          lat: a.lat ?? null,
+          lon: a.lon ?? null,
+          services: a.services,
+          offer: a.offer,
+          hours: a.hours,
+          description: a.description,
+          applicantId: req.user.sub,
+        },
+        select: { id: true, status: true },
+      });
     });
+    if (!garage) return reply.code(429).send({ error: "Vous avez déjà des demandes en attente.", code: "TOO_MANY" });
     req.log.info({ garageId: garage.id }, "Partner garage application");
     // The admin hears of it at once (the application waits on the admin website).
     void notifyNewPartner({ name: a.name, city: a.city, address: a.address, phone, whatsapp, contactName: a.contactName, offer: a.offer, services: a.services }, req.log).catch((err: Error) =>

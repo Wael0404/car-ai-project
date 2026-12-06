@@ -59,7 +59,8 @@ export async function buildApp() {
       redact: ["req.headers.authorization", "body.refreshToken", "body.code"],
       ...(prettyLogs ? { transport: { target: "pino-pretty" } } : {}),
     },
-    trustProxy: true, // behind a load balancer in production
+    // The client's address as the last trusted proxy saw it (never one the client wrote).
+    trustProxy: (_addr: string, hop: number) => hop < config.TRUST_PROXY_HOPS,
     bodyLimit: 16 * 1024,
   });
 
@@ -68,7 +69,26 @@ export async function buildApp() {
     origin: config.CORS_ORIGINS ? config.CORS_ORIGINS.split(",").map((o) => o.trim()) : false,
   });
   // Shared counters in Redis, so limits hold across all API instances.
-  await app.register(rateLimit, { global: true, max: 120, timeWindow: "1 minute", redis });
+  // Counted per signed-in account (many phones share one address behind a
+  // mobile operator), per address otherwise.
+  await app.register(rateLimit, {
+    global: true,
+    max: 120,
+    timeWindow: "1 minute",
+    redis,
+    keyGenerator: (req) => {
+      const auth = req.headers.authorization;
+      if (auth?.startsWith("Bearer ")) {
+        try {
+          const { sub } = app.jwt.verify<{ sub: string }>(auth.slice(7));
+          if (sub) return `user:${sub}`;
+        } catch {
+          // Not a valid session: counted by address.
+        }
+      }
+      return `ip:${req.ip}`;
+    },
+  });
   await app.register(jwt, { secret: config.JWT_SECRET });
 
   // Each request gets its own "whose work is this" slot, filled once the

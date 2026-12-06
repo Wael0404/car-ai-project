@@ -44,6 +44,13 @@ const EnvSchema = z.object({
     .optional()
     .transform((v) => v?.replace(/\/+$/, "")),
   CORS_ORIGINS: z.string().optional().default(""),
+  /**
+   * Proxies in front of the API that add X-Forwarded-For (ngrok's agent, a
+   * Cloudflare tunnel, a load balancer). Only that many hops are trusted:
+   * "true" would trust an address the client typed, and let it dodge the
+   * per-address limits.
+   */
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(1),
 
   /* Tokens (jetons) to use the AI agent. Tune with the real AdMob revenue. */
   /**

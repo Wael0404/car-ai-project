@@ -46,3 +46,15 @@ describe("usage owner in a Fastify request", () => {
     await app.close();
   });
 });
+
+describe("client address behind one proxy", () => {
+  it("is the address the proxy saw, not one the client wrote", async () => {
+    const { default: Fastify } = await import("fastify");
+    const app = Fastify({ trustProxy: (_addr: string, hop: number) => hop < 1 });
+    app.get("/ip", async (req) => ({ ip: req.ip }));
+    // The client wrote 6.6.6.6; the proxy (ngrok) appended the real one.
+    const r = await app.inject({ method: "GET", url: "/ip", headers: { "x-forwarded-for": "6.6.6.6, 197.7.84.104" } });
+    expect(r.json()).toEqual({ ip: "197.7.84.104" });
+    await app.close();
+  });
+});

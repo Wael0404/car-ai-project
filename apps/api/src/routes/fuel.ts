@@ -15,6 +15,9 @@ import type { Prisma } from "../generated/prisma/client.js";
 const IdParams = z.object({ id: z.uuid() });
 const EntryParams = z.object({ id: z.uuid(), entryId: z.uuid() });
 
+/** The same check-in sent again this soon is a double tap, not a second fill. */
+const DOUBLE_TAP_MS = 10 * 60_000;
+
 const CheckinBody = z
   .object({
     odometerKm: z.number().int().min(0).max(2_000_000),
@@ -245,48 +248,72 @@ export async function fuelRoutes(app: FastifyInstance) {
     if (!v) return reply.code(404).send({ error: "Véhicule introuvable." });
     const fuel = fuelOf(v);
 
-    // Sent again after a lost answer (same reading, same typing date): already saved.
-    if (body.recordedAt) {
-      const same = await prisma.fuelEntry.findFirst({ where: { vehicleId: id, odometerKm: body.odometerKm, createdAt: new Date(body.recordedAt) } });
-      if (same) return reply.code(200).send(await summary(v, req.log));
-    }
+    // One check-in at a time per car: a double tap (or a retry racing the
+    // first send) must not save it twice.
+    type Outcome = { saved: boolean } | { status: number; body: Record<string, unknown> };
+    const outcome: Outcome = await prisma.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${`checkin:${id}`}))`;
 
-    const last = await prisma.fuelEntry.findFirst({ where: { vehicleId: id }, orderBy: [{ odometerKm: "desc" }, { createdAt: "desc" }] });
-    const at = checkinDate(body.recordedAt, last?.createdAt ?? null);
-    const floor = Math.max(last?.odometerKm ?? 0, v.mileageKm ?? 0);
-    if (body.odometerKm < floor) {
-      return reply.code(400).send({ error: `Le kilométrage ne peut pas baisser : le dernier relevé est ${floor.toLocaleString("fr-FR")} km.`, code: "KM_LOWER", lastKm: floor });
-    }
-    if (last) {
-      const days = Math.max(1, (at.getTime() - last.createdAt.getTime()) / 86_400_000);
-      if (body.odometerKm - last.odometerKm > Math.max(3000, days * 1500)) {
-        return reply.code(400).send({ error: "Ce kilométrage paraît trop élevé depuis le dernier relevé. Vérifiez le compteur.", code: "KM_JUMP" });
-      }
-    }
+        // Sent again after a lost answer (same reading, same typing date): already saved.
+        if (body.recordedAt) {
+          const same = await tx.fuelEntry.findFirst({ where: { vehicleId: id, odometerKm: body.odometerKm, createdAt: new Date(body.recordedAt) } });
+          if (same) return { saved: false };
+        }
 
-    let liters = body.liters ?? 0;
-    let priceTnd: number | null = null;
-    if (body.amountTnd !== undefined && body.amountTnd > 0) {
-      // Not typed (phone widget): the last price typed, else the pump price.
-      const lastPrice = body.priceTnd ? null : await prisma.fuelEntry.findFirst({ where: { vehicleId: id, priceTnd: { not: null } }, orderBy: { createdAt: "desc" } });
-      priceTnd = body.priceTnd ?? lastPrice?.priceTnd ?? (fuel ? (PUMP_PRICE_TND[fuel] ?? null) : null);
-      if (priceTnd === null) return reply.code(400).send({ error: "Indiquez le prix du litre.", code: "NEED_PRICE" });
-      liters = body.amountTnd / priceTnd;
-    } else if (body.priceTnd !== undefined) {
-      priceTnd = body.priceTnd;
-    }
+        const last = await tx.fuelEntry.findFirst({ where: { vehicleId: id }, orderBy: [{ odometerKm: "desc" }, { createdAt: "desc" }] });
+        // The same reading and fuel again within minutes: a double tap, already saved.
+        if (
+          last &&
+          !body.recordedAt &&
+          last.odometerKm === body.odometerKm &&
+          Date.now() - last.createdAt.getTime() < DOUBLE_TAP_MS &&
+          (last.amountTnd ?? 0) === (body.amountTnd ?? 0) &&
+          (body.amountTnd ? true : Math.abs(last.liters - (body.liters ?? 0)) < 0.01)
+        ) {
+          return { saved: false };
+        }
+        const at = checkinDate(body.recordedAt, last?.createdAt ?? null);
+        const floor = Math.max(last?.odometerKm ?? 0, v.mileageKm ?? 0);
+        if (body.odometerKm < floor) {
+          return { status: 400, body: { error: `Le kilométrage ne peut pas baisser : le dernier relevé est ${floor.toLocaleString("fr-FR")} km.`, code: "KM_LOWER", lastKm: floor } };
+        }
+        if (last) {
+          const days = Math.max(1, (at.getTime() - last.createdAt.getTime()) / 86_400_000);
+          if (body.odometerKm - last.odometerKm > Math.max(3000, days * 1500)) {
+            return { status: 400, body: { error: "Ce kilométrage paraît trop élevé depuis le dernier relevé. Vérifiez le compteur.", code: "KM_JUMP" } };
+          }
+        }
 
-    await prisma.fuelEntry.create({
-      data: {
-        vehicleId: id,
-        odometerKm: body.odometerKm,
-        liters: round2(liters),
-        amountTnd: body.amountTnd !== undefined && body.amountTnd > 0 ? body.amountTnd : null,
-        priceTnd,
-        fuel: fuel ?? "Inconnu",
-        createdAt: at,
+        let liters = body.liters ?? 0;
+        let priceTnd: number | null = null;
+        if (body.amountTnd !== undefined && body.amountTnd > 0) {
+          // Not typed (phone widget): the last price typed, else the pump price.
+          const lastPrice = body.priceTnd ? null : await tx.fuelEntry.findFirst({ where: { vehicleId: id, priceTnd: { not: null } }, orderBy: { createdAt: "desc" } });
+          priceTnd = body.priceTnd ?? lastPrice?.priceTnd ?? (fuel ? (PUMP_PRICE_TND[fuel] ?? null) : null);
+          if (priceTnd === null) return { status: 400, body: { error: "Indiquez le prix du litre.", code: "NEED_PRICE" } };
+          liters = body.amountTnd / priceTnd;
+        } else if (body.priceTnd !== undefined) {
+          priceTnd = body.priceTnd;
+        }
+
+        await tx.fuelEntry.create({
+          data: {
+            vehicleId: id,
+            odometerKm: body.odometerKm,
+            liters: round2(liters),
+            amountTnd: body.amountTnd !== undefined && body.amountTnd > 0 ? body.amountTnd : null,
+            priceTnd,
+            fuel: fuel ?? "Inconnu",
+            createdAt: at,
+          },
+        });
+        return { saved: true };
       },
-    });
+      { timeout: 15_000 },
+    );
+    if ("status" in outcome) return reply.code(outcome.status).send(outcome.body);
+    if (!outcome.saved) return reply.code(200).send(await summary(v, req.log));
     if (v.mileageKm === null || body.odometerKm > v.mileageKm) {
       await prisma.vehicle.update({ where: { id }, data: { mileageKm: body.odometerKm, mileageUpdatedAt: new Date() } });
       await logEvent(id, "mileage_updated", { fromKm: v.mileageKm, toKm: body.odometerKm });

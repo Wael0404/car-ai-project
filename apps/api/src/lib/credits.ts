@@ -209,7 +209,22 @@ export async function rewardAd(
   reason: "ad_reward" | "dev_reward",
   refId: string,
 ): Promise<{ granted: boolean; reason?: "daily_limit" | "already" }> {
-  if ((await adsToday(userId)) >= config.MAX_ADS_PER_DAY) return { granted: false, reason: "daily_limit" };
-  const granted = await grantCredits(userId, config.AD_REWARD_CREDITS, reason, refId);
-  return granted ? { granted } : { granted, reason: "already" };
+  try {
+    return await prisma.$transaction(
+      async (tx) => {
+        // One reward at a time per owner: without it, videos finished together
+        // (or Google's callbacks arriving together) all passed the daily count.
+        await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${`reward:${userId}`}))`;
+        const today = await tx.creditEntry.count({ where: { userId, reason: { in: ["ad_reward", "dev_reward"] }, createdAt: { gte: startOfToday() } } });
+        if (today >= config.MAX_ADS_PER_DAY) return { granted: false, reason: "daily_limit" as const };
+        const user = await tx.user.update({ where: { id: userId }, data: { credits: { increment: config.AD_REWARD_CREDITS } }, select: { credits: true } });
+        await tx.creditEntry.create({ data: { userId, delta: config.AD_REWARD_CREDITS, reason, refId, balance: user.credits } });
+        return { granted: true };
+      },
+      { timeout: 15_000 },
+    );
+  } catch (err) {
+    if (isUniqueViolation(err)) return { granted: false, reason: "already" }; // this video was already credited
+    throw err;
+  }
 }
