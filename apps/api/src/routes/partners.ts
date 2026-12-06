@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { prisma } from "../lib/db.js";
 import { byDistance, couponCode, LEAD_KINDS, PARTNER_SERVICES, tunisDay } from "../lib/partners.js";
+import { notifyNewPartner } from "../lib/mailer.js";
 import { normalizePhone } from "../lib/phone.js";
 
 const Near = z.object({
@@ -132,6 +133,10 @@ export async function partnerRoutes(app: FastifyInstance) {
       select: { id: true, status: true },
     });
     req.log.info({ garageId: garage.id }, "Partner garage application");
+    // The admin hears of it at once (the application waits on the admin website).
+    void notifyNewPartner({ name: a.name, city: a.city, address: a.address, phone, whatsapp, contactName: a.contactName, offer: a.offer, services: a.services }, req.log).catch((err: Error) =>
+      req.log.warn({ err: err.message }, "New partner email failed"),
+    );
     return reply.code(201).send({ application: garage });
   });
 }

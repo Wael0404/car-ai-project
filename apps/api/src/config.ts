@@ -37,6 +37,12 @@ const EnvSchema = z.object({
   AGENT_CONCURRENCY: z.coerce.number().int().min(1).max(50).default(4),
   SMTP_URL: z.string().optional().default(""),
   MAIL_FROM: z.string().default("RobiCar <no-reply@example.com>"),
+  /** The server's public address (https://…), for links in emails (the admin website). Never taken from a request's Host. */
+  PUBLIC_URL: z
+    .string()
+    .url()
+    .optional()
+    .transform((v) => v?.replace(/\/+$/, "")),
   CORS_ORIGINS: z.string().optional().default(""),
 
   /* Tokens (jetons) to use the AI agent. Tune with the real AdMob revenue. */

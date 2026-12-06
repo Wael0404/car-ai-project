@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { adminEmail, requireAdmin } from "../lib/admin.js";
 import { prisma } from "../lib/db.js";
+import { notifyPartnerDecision } from "../lib/mailer.js";
 import { getAdmobEcpm } from "../lib/settings.js";
 import { couponCode, normalizeCoupon, PARTNER_SERVICES, PARTNER_STATUSES } from "../lib/partners.js";
 
@@ -129,7 +130,7 @@ export async function adminRoutes(app: FastifyInstance) {
     const { id } = Id.parse(req.params);
     const parsed = Update.safeParse(req.body);
     if (!parsed.success) return reply.code(400).send({ error: "Requête invalide.", details: parsed.error.issues });
-    const current = await prisma.partnerGarage.findUnique({ where: { id }, select: { status: true, approvedAt: true } });
+    const current = await prisma.partnerGarage.findUnique({ where: { id }, select: { status: true, approvedAt: true, applicantId: true } });
     if (!current) return reply.code(404).send({ error: "Garage introuvable." });
     const data = parsed.data;
     const garage = await prisma.partnerGarage.update({
@@ -137,6 +138,15 @@ export async function adminRoutes(app: FastifyInstance) {
       data: { ...data, ...(data.status === "approved" && !current.approvedAt ? { approvedAt: new Date() } : {}) },
     });
     req.log.info({ garageId: id, status: garage.status }, "Partner garage updated");
+    // The garage hears the answer to its application (accepted, or refused with the reason).
+    const decided = current.status === "pending" && (garage.status === "approved" || garage.status === "rejected");
+    if (decided && current.applicantId) {
+      const applicant = await prisma.user.findUnique({ where: { id: current.applicantId }, select: { email: true } });
+      if (applicant)
+        void notifyPartnerDecision(applicant.email, garage.name, garage.status === "approved", garage.adminNote).catch((err: Error) =>
+          req.log.warn({ err: err.message }, "Partner decision email failed"),
+        );
+    }
     return { garage: { ...garage, createdAt: garage.createdAt.toISOString(), updatedAt: garage.updatedAt.toISOString(), approvedAt: garage.approvedAt?.toISOString() ?? null } };
   });
 

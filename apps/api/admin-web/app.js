@@ -420,6 +420,11 @@ async function pageOverview(main, _rest, live) {
         ? `<div class="banner"><span>⚠️</span><div><b>Mode test.</b> Le serveur donne les jetons des pubs de test et l'appli montre les pubs de test de Google : rien n'est encore gagné. Au lancement sur le Play Store, passez le serveur en production.</div></div>`
         : ""
     }
+    ${
+      d.partners.pending > 0
+        ? `<a class="banner info" href="#/garages"><span>🔔</span><div><b>${int(d.partners.pending)} ${d.partners.pending > 1 ? "garages attendent" : "garage attend"} votre réponse.</b> Ouvrez « Garages partenaires » pour accepter ou refuser.</div></a>`
+        : ""
+    }
     <div class="grid kpis">
       ${kpi("Utilisateurs", int(d.users.total), `+${int(d.users.new)} sur ${d.days} j · ${int(d.users.active7)} actifs (7 j)`)}
       ${kpi("Voitures", int(d.vehicles.total), `${int(d.vehicles.ready)} analysées · ${int(d.vehicles.pending)} en cours · ${int(d.vehicles.failed)} en échec`)}
@@ -800,12 +805,19 @@ async function pageGarages(main, _rest, live) {
           ${g.hours ? `<dt>Horaires</dt><dd>${esc(g.hours)}</dd>` : ""}
           ${g.description ? `<dt>Le garage</dt><dd>${esc(g.description)}</dd>` : ""}
           <dt>Demande</dt><dd>${esc(dt(g.createdAt))}${g.approvedAt ? ` · validé le ${esc(dt(g.approvedAt))}` : ""}</dd>
+          ${g.adminNote ? `<dt>Raison</dt><dd>${esc(g.adminNote)}</dd>` : ""}
           <dt>Contacts</dt><dd>${int(g.leadsTotal)} en tout · 30 j : ${int(l.call ?? 0)} appels, ${int(l.whatsapp ?? 0)} WhatsApp, ${int(l.route ?? 0)} itinéraires, ${int(l.coupon ?? 0)} coupons</dd>
         </dl>
         <div class="actions">
           ${g.status !== "approved" ? `<button class="btn primary" data-set="approved">${g.status === "paused" ? "Réactiver" : "Valider"}</button>` : `<button class="btn" data-set="paused">Mettre en pause</button>`}
-          ${g.status === "pending" ? `<button class="btn danger" data-set="rejected">Refuser</button>` : ""}
+          ${g.status === "pending" ? `<button class="btn danger" data-refuse>Refuser</button>` : ""}
         </div>
+        ${
+          g.status === "pending"
+            ? `<div class="refuse" data-refuse-form hidden><textarea class="input" rows="2" maxlength="300" placeholder="Raison du refus, envoyée au garage (facultatif)" aria-label="Raison du refus" data-reason></textarea><button class="btn danger" data-confirm-refuse>Confirmer le refus</button></div>`
+            : ""
+        }
+        ${g.status === "pending" ? `<p class="small muted">Le garage reçoit un email avec votre réponse.</p>` : ""}
         ${
           g.status === "approved"
             ? `<div class="toolbar"><input class="input" placeholder="Coupon lu par le garage (ROBI-…)" aria-label="Coupon" maxlength="14" data-coupon><button class="btn" data-check>Vérifier</button></div><p class="small" data-coupon-note></p>`
@@ -827,6 +839,22 @@ async function pageGarages(main, _rest, live) {
           alertIn(card, e.message);
         }
       });
+    card.querySelector("[data-refuse]")?.addEventListener("click", () => {
+      const form = card.querySelector("[data-refuse-form]");
+      form.hidden = !form.hidden;
+      if (!form.hidden) form.querySelector("[data-reason]").focus();
+    });
+    card.querySelector("[data-confirm-refuse]")?.addEventListener("click", async (e) => {
+      e.target.disabled = true;
+      const reason = card.querySelector("[data-reason]").value.trim();
+      try {
+        await api(`/admin/partners/${encodeURIComponent(id)}`, { method: "PATCH", body: { status: "rejected", adminNote: reason || null } });
+        route();
+      } catch (err) {
+        e.target.disabled = false;
+        alertIn(card, err.message);
+      }
+    });
     card.querySelector("[data-check]")?.addEventListener("click", async () => {
       const code = card.querySelector("[data-coupon]").value.trim();
       const note = card.querySelector("[data-coupon-note]");
