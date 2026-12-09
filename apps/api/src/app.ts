@@ -157,6 +157,10 @@ export async function buildApp() {
     },
   });
   app.get("/admin", async (_req, reply) => reply.redirect("/admin/"));
+  // On its own address (admin.<domain>), the admin website opens at the root.
+  app.get("/", async (req, reply) =>
+    req.hostname.startsWith("admin.") ? reply.redirect("/admin/") : reply.code(404).send({ error: "Introuvable." }),
+  );
 
   return app;
 }

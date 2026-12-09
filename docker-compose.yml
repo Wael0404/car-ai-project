@@ -96,6 +96,22 @@ services:
     depends_on:
       - api
 
+  # Cloudflare Tunnel: the real domain (api.<domain> for the app, admin.<domain>
+  # for the admin website), free, no request limit. Needs CLOUDFLARE_TUNNEL_TOKEN
+  # in the .env next to this file (pasted by the owner, never committed):
+  #   docker compose --profile server --profile cloudflare up -d
+  # The hostnames are set in the Cloudflare dashboard (tunnel > Routes), both
+  # to http://api:3000.
+  cloudflare:
+    image: cloudflare/cloudflared:latest
+    profiles: ["cloudflare"]
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    depends_on:
+      - api
+
 volumes:
   pgdata:
   redisdata:
