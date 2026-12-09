@@ -19,6 +19,7 @@ import { tnd, vehicleTitle } from "@/lib/format";
 import { useListing } from "@/lib/listings";
 import { space, useTheme } from "@/lib/theme";
 import type { Car3D as Car3DComponent } from "@/components/Car3D";
+import { PhotoGallery } from "@/components/PhotoGallery";
 import type { Maintenance, OwnerHints, Vehicle } from "@/lib/types";
 import { useDeleteVehicle, useMaintenance, useResearchAgain, useSetFuel, useVehicle } from "@/lib/vehicles";
 
@@ -43,6 +44,13 @@ function CarPlaceholder({ color, height = 280 }: ComponentProps<typeof Car3DComp
     </View>
   );
 }
+
+/** What Robi recognised (make, model, generation), never the owner's nickname for the car. */
+const identifiedAs = (v: Vehicle) => {
+  const p = v.profile;
+  const name = [p?.make, p?.model, p?.generation].filter(Boolean).join(" ");
+  return name || vehicleTitle(v);
+};
 
 type Tab = "entretien" | "conso" | "carnet" | "historique" | "fiche" | "reglages";
 const TABS: readonly Tab[] = ["entretien", "conso", "carnet", "historique", "fiche", "reglages"];
@@ -266,8 +274,8 @@ function Settings({ v, onDeleted, startOpen }: { v: Vehicle; onDeleted: () => vo
             <Txt tone="muted">
               {v.profile
                 ? v.profile.modelYear
-                  ? tr("vehicle.settings.identifiedYear", { car: vehicleTitle(v), year: v.profile.modelYear })
-                  : tr("vehicle.settings.identified", { car: vehicleTitle(v) })
+                  ? tr("vehicle.settings.identifiedYear", { car: identifiedAs(v), year: v.profile.modelYear })
+                  : tr("vehicle.settings.identified", { car: identifiedAs(v) })
                 : tr("vehicle.settings.notIdentified")}{" "}
               {tr("vehicle.settings.notYourCarHint")}
             </Txt>
@@ -407,9 +415,14 @@ function Dashboard({ id, openTab }: { id: string; openTab?: Tab }) {
       <Stack.Screen options={{ title: vehicleTitle(v) }} />
 
       <Card padded={false} style={{ overflow: "hidden" }}>
-        <Suspense fallback={<Skeleton height={260} />}>
-          <Car3D model3d={v.model3d} color={v.color} height={260} />
-        </Suspense>
+        {v.model3d?.kind === "photos" ? (
+          // Real photos need no 3D engine: shown at once, without downloading three.js first.
+          <PhotoGallery photos={v.model3d.photos} height={260} />
+        ) : (
+          <Suspense fallback={<Skeleton height={260} />}>
+            <Car3D model3d={v.model3d} color={v.color} height={260} />
+          </Suspense>
+        )}
       </Card>
       {credit ? (
         <Txt variant="micro" tone="muted" onPress={() => Linking.openURL(credit.url)}>

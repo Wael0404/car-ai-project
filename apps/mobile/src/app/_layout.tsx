@@ -75,7 +75,8 @@ function AppStack() {
             presentation: "modal",
             // A modal needs a visible way out on iOS.
             headerLeft: () => (
-              <Pressable accessibilityRole="button" hitSlop={12} onPress={() => router.back()}>
+              // Room before the title (on Android it sat right against it: "AnnulerAjouter une voiture").
+              <Pressable accessibilityRole="button" hitSlop={12} onPress={() => router.back()} style={{ marginEnd: 16 }}>
                 <Txt tone="primary" variant="bodyStrong">
                   {tr("common.cancel")}
                 </Txt>

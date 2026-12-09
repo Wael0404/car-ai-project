@@ -129,7 +129,7 @@ export function ConsumptionCard({ log, compact = false }: { log: FuelLog; compac
   const verdict = log.verdict;
   const bars = c.periods
     .filter((p) => p.l100 !== null)
-    .map((p) => ({ key: `${p.from}-${p.to}`, label: dateFr(p.to).slice(0, 5), longLabel: `${dateFr(p.from)} → ${dateFr(p.to)}`, value: p.l100! }));
+    .map((p) => ({ key: `${p.from}-${p.to}`, label: dateFr(p.to).slice(0, 5), longLabel: `${dateFr(p.from).slice(0, 5)} → ${dateFr(p.to).slice(0, 5)}`, value: p.l100! }));
 
   return (
     <View style={{ gap: space.lg }}>

@@ -158,6 +158,11 @@ export function BarChart({
   };
 
   const sel = selected !== null ? bars[selected] : undefined;
+  // The selected bar's text, kept inside the chart: centred on its bar when
+  // it fits, pushed in from the edges when it does not (about 6.6 px a letter at 12 px).
+  const selText = sel ? tr("history.labelValue", { label: sel.longLabel, value: formatValue(sel.value) }) : "";
+  const selHalf = Math.min((selText.length * 6.6) / 2, (width - AXIS_W) / 2);
+  const selX = sel ? Math.min(Math.max(AXIS_W + selected! * slot + slot / 2, AXIS_W + selHalf), width - selHalf - 2) : 0;
   return (
     <View onLayout={onLayout} style={{ height }} accessible accessibilityRole="image" accessibilityLabel={accessibilityLabel}>
       {width > 0 && (
@@ -198,8 +203,8 @@ export function BarChart({
               ) : null,
             )}
             {sel && (
-              <SvgText x={Math.min(Math.max(AXIS_W + selected! * slot + slot / 2, AXIS_W + 50), AXIS_W + plotW - 50)} y={14} fontSize={12} fill={t.text} textAnchor="middle" fontFamily={font.semibold}>
-                {tr("history.labelValue", { label: sel.longLabel, value: formatValue(sel.value) })}
+              <SvgText x={selX} y={14} fontSize={12} fill={t.text} textAnchor="middle" fontFamily={font.semibold}>
+                {selText}
               </SvgText>
             )}
           </Svg>

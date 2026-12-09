@@ -81,7 +81,7 @@ export function PhotoGallery({ photos, height }: { photos: GalleryPhoto[]; heigh
         </View>
       )}
 
-      <Text style={{ color: t.muted, fontSize: 11 }} onPress={() => Linking.openURL(current.pageUrl)}>
+      <Text style={{ color: t.muted, fontSize: 11, paddingHorizontal: 12, paddingBottom: 10 }} numberOfLines={2} onPress={() => Linking.openURL(current.pageUrl)}>
         {current.license
           ? tr("ui.photos.creditLicense", { author: current.author, license: current.license })
           : tr("ui.photos.credit", { author: current.author })}

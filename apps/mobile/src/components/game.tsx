@@ -10,6 +10,16 @@ import { useColorMode, useTheme } from "@/lib/theme";
  * new native module, works in Expo Go and in the installed app.
  */
 
+/**
+ * A gradient stop's color and opacity: react-native-svg on Android draws an
+ * "rgba(...)" stop color fully opaque (a see-through shade became a black
+ * band over the car photos), so the alpha goes in stopOpacity.
+ */
+function stop(color: string): { stopColor: string; stopOpacity: number } {
+  const m = color.match(/^rgba\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*([\d.]+)\s*\)$/i);
+  return m ? { stopColor: `rgb(${m[1]},${m[2]},${m[3]})`, stopOpacity: Number(m[4]) } : { stopColor: color, stopOpacity: 1 };
+}
+
 /** A gradient filling its parent (top to bottom by default). Put it first, in a parent with overflow hidden. */
 export function Gradient({ from, to, horizontal = false, style }: { from: string; to: string; horizontal?: boolean; style?: StyleProp<ViewStyle> }) {
   const id = "g" + useId().replace(/[^a-zA-Z0-9_-]/g, "");
@@ -17,8 +27,8 @@ export function Gradient({ from, to, horizontal = false, style }: { from: string
     <Svg style={[StyleSheet.absoluteFill, style]} pointerEvents="none">
       <Defs>
         <LinearGradient id={id} x1="0" y1="0" x2={horizontal ? "1" : "0"} y2={horizontal ? "0" : "1"}>
-          <Stop offset="0" stopColor={from} />
-          <Stop offset="1" stopColor={to} />
+          <Stop offset="0" {...stop(from)} />
+          <Stop offset="1" {...stop(to)} />
         </LinearGradient>
       </Defs>
       <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${id})`} />
